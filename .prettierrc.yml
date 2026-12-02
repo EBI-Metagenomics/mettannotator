@@ -1,1 +1,3 @@
 printWidth: 120
+plugins:
+  - "./tools/ci-context.cjs"

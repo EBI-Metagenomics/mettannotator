@@ -133,7 +133,7 @@ def deduce_organism(taxonomy: Taxonomy, species_list: list, genus_list: list):
 
 @retry(tries=5, delay=10, backoff=1.5)
 def run_request(full_url: str) -> Response:
-    r = requests.get(full_url)
+    r = requests.get(full_url, timeout=30)
     r.raise_for_status()
     return r
 
