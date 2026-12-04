@@ -402,6 +402,10 @@ def keep_or_move_to_note(
 
 
 def move_function_to_note(found_function, col9_dict):
+    # The text is written straight into column 9, so escape it like the product.
+    # The ", " separator added below is left unescaped on purpose: in GFF3 an
+    # unescaped comma separates the values of a multi-value attribute such as Note.
+    found_function = escape_reserved_characters(found_function)
     if "Note" in col9_dict.keys():
         col9_dict["Note"] = col9_dict["Note"] + ", eggNOG:" + found_function
         return col9_dict
