@@ -47,7 +47,7 @@ The workflow uses the following tools and databases:
 | [eggNOG DB](http://eggnog6.embl.de/download/)                                                    | 5.0.2            | Database for eggNOG-mapper                                                                                             |
 | [UniFIRE](https://gitlab.ebi.ac.uk/uniprot-public/unifire)                                       | 2026.2           | Protein annotation                                                                                                     |
 | [DIAMOND](https://github.com/bbuchfink/diamond)                                                  | 2.2.5            | Similarity search of hypothetical proteins against UniRef                                                              |
-| [UniRef90 / UniRef50](https://www.uniprot.org/help/downloads)                                    | 2026_03          | Databases for the DIAMOND search                                                                                       |
+| [UniRef90 / UniRef50](https://www.uniprot.org/help/downloads)                                    | 2026_04          | Databases for the DIAMOND search                                                                                       |
 | [AMRFinderPlus](https://github.com/ncbi/amr)                                                     | 4.2.7            | Antimicrobial resistance gene annotation; virulence factors, biocide, heat, acid, and metal resistance gene annotation |
 | [AMRFinderPlus DB](https://ftp.ncbi.nlm.nih.gov/pathogen/Antimicrobial_resistance/)              | 4.2 2026-10-29.1 | Database for AMRFinderPlus                                                                                             |
 | [DefenseFinder](https://github.com/mdmparis/defense-finder)                                      | 3.0.0            | Annotation of anti-phage systems                                                                                       |
@@ -259,9 +259,9 @@ Reference databases
   --pseudofinder_db                  [string]  Pseudofinder reference database. Mettannotator uses SwissProt as the database for Pseudofinder.
   --pseudofinder_db_version          [string]  SwissProt version. [default: 2024_06]
   --diamond_uniref90_db              [string]  UniRef90 reference database formatted with DIAMOND.
-  --diamond_uniref90_db_version      [string]  UniRef90 version. [default: 2026_03]
+  --diamond_uniref90_db_version      [string]  UniRef90 release. Picks the hosted release to download, or labels --diamond_uniref90_db. [default: 2026_04]
   --diamond_uniref50_db              [string]  UniRef50 reference database formatted with DIAMOND.
-  --diamond_uniref50_db_version      [string]  UniRef50 version. [default: 2026_03]
+  --diamond_uniref50_db_version      [string]  UniRef50 release. Picks the hosted release to download, or labels --diamond_uniref50_db. [default: 2026_04]
 
 Generic options
   --multiqc_methods_description      [string]  Custom MultiQC yaml file containing HTML including a methods description.
@@ -640,20 +640,22 @@ nextflow run \
     --output <prefix>
 ```
 
-2. Run the [mobilome annotation pipeline](https://github.com/EBI-Metagenomics/mobilome-annotation-pipeline):
+2. Run the [mobilome annotation pipeline](https://github.com/EBI-Metagenomics/mobilome-annotation-pipeline). You need to create a [samplesheet](https://github.com/EBI-Metagenomics/mobilome-annotation-pipeline/blob/dev/docs/usage.md#samplesheet-format) and an [annotation manifest](https://github.com/EBI-Metagenomics/mobilome-annotation-pipeline/blob/dev/docs/annotation_manifest.md) to reuse other mettanotator results. Such input files can be generated using the `generate_map_inputs.py` script:
 
 ```bash
+python3 postprocessing/generate_map_inputs.py \
+  -i mettanotator_samplesheet \
+  -m <mettannotator_results_folder> \
+  -v <virify_results_folder>                     # optional
+```
+
+Then run the MAP:
+```bash
 nextflow run mobilome-annotation-pipeline/main.nf \
-    --assembly <genome_fasta.fna> \
-    --user_genes true \
-    --prot_gff <mettannotator_results_folder/<prefix>/functional_annotation/merged_gff/<prefix>_annotations.gff \
-    --virify true # only if the next two VIRify files exist, otherwise skip this line \
-    --vir_gff Virify_output_folder/08-final/gff/<prefix>_virify.gff # only if file exists, otherwise skip this line \
-    --vir_checkv Virify_output_folder/07-checkv/\*quality_summary.tsv # only if the GFF file above exists, otherwise skip this line \
+    --input map_samplesheet.csv \
+    --annotation_manifest map_annotation_manifest.csv \
     --outdir <mobilome_output_folder> \
-    --skip_crispr true \
-    --skip_amr true \
-    -profile <profile>"
+    -profile <profile>
 ```
 
 3. Integrate the output into the `mettannotator` GFF
@@ -661,13 +663,13 @@ nextflow run mobilome-annotation-pipeline/main.nf \
 ```bash
 # Add mobilome to the merged GFF produced by mettannotator
 python3 postprocessing/add_mobilome_to_gff.py \
-    -m <mobilome_output_folder>/gff_output_files/mobilome_nogenes.gff \
+    -m <mobilome_output_folder>/gff/mobilome_nogenes.gff \
     -i <mettannotator_results_folder>/<prefix>/functional_annotation/merged_gff/<prefix>_annotations.gff \
     -o <prefix>_annotations_with_mobilome.gff
 
 # Add mobilome to the GFF with descriptions produced by mettannotator
 python3 postprocessing/add_mobilome_to_gff.py \
-    -m <mobilome_output_folder>/gff_output_files/mobilome_nogenes.gff \
+    -m <mobilome_output_folder>/gff/mobilome_nogenes.gff \
     -i <mettannotator_results_folder>/<prefix>/functional_annotation/merged_gff/<prefix>_annotations_with_descriptions.gff \
     -o <prefix>_annotations_with_descriptions_with_mobilome.gff
 ```
