@@ -13,8 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from bin.prepare_gff_for_conversion import modify_line, move_uniref_dbxref_to_note
-
+from bin.prepare_gff_for_conversion import (
+    collect_go_terms,
+    modify_line,
+    move_uniref_dbxref_to_note,
+)
 
 def cds_line(col9):
     return "\t".join(["contig_1", "Prokka", "CDS", "1", "300", ".", "+", "0", col9])
@@ -62,3 +65,17 @@ def test_modify_line_uniref_product():
         "UniRef_query_coverage:88,UniRef_subject_coverage:90.3;"
         "Dbxref=PFAM:PF00037"
     )
+
+
+def test_collect_go_terms_deduplicates_and_keeps_order():
+    attributes_dict = {
+        "ID": "P1",
+        "Dbxref": "GO:0005886,InterPro:IPR000001",
+        "Ontology_term": "GO:0035435,GO:0005886",
+        "uf_ontology_term": "GO:0006817,GO:0035435",
+    }
+    result = collect_go_terms(attributes_dict)
+    assert result == {
+        "ID": "P1",
+        "Dbxref": "InterPro:IPR000001,GO:0005886,GO:0035435,GO:0006817",
+    }
