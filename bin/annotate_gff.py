@@ -16,8 +16,9 @@
 
 import argparse
 import csv
-import re
 import sys
+
+from gff3_attributes import encode_value, format_attributes, parse_attributes
 
 
 def main(
@@ -400,25 +401,22 @@ def get_amr(amr_file):
                     "_".join([drug_subclass, method])
                 )
 
-            # Clean up seq_name for GFF compatibility
-            seq_name = seq_name.replace(";", ",").replace("=", " ")
-
             # Save protein location
             amr_locations.setdefault(contig_id, {})[
                 "_".join([start, stop])
             ] = protein_id
 
             # Save annotation
-            amr_annotations[protein_id] = ";".join(
-                [
-                    f"amrfinderplus_element_symbol={gene_name}",
-                    f"amrfinderplus_element_name={seq_name}",
-                    f"amrfinderplus_scope={scope}",
-                    f"element_type={element_type}",
-                    f"element_subtype={element_subtype}",
-                    f"drug_class={drug_class}",
-                    f"drug_subclass={drug_subclass}",
-                ]
+            amr_annotations[protein_id] = format_attributes(
+                {
+                    "amrfinderplus_element_symbol": gene_name,
+                    "amrfinderplus_element_name": encode_value(seq_name),
+                    "amrfinderplus_scope": scope,
+                    "element_type": element_type,
+                    "element_subtype": element_subtype,
+                    "drug_class": drug_class,
+                    "drug_subclass": drug_subclass,
+                }
             )
 
         # If there are any operons, find which proteins are contained and add the status to the annotation
@@ -531,9 +529,7 @@ def get_pseudogenes(pseudofinder_file):
         for line in file_in:
             if not line.startswith("#"):
                 col9 = line.strip().split("\t")[8]
-                attributes_dict = dict(
-                    re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", col9)
-                )
+                attributes_dict = parse_attributes(col9)
                 if "note" in attributes_dict:
                     note = attributes_dict["note"]
                 else:
@@ -717,12 +713,10 @@ def load_annotations(
 
 
 def add_pseudogene_to_note(note_text, col9):
-    col9_dict = dict(
-        re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", col9)
-    )
+    col9_dict = parse_attributes(col9)
     if "Note" in col9_dict.keys():
         col9_dict["Note"] = col9_dict["Note"] + f", {note_text}"
-        return ";".join([f"{key}={value}" for key, value in col9_dict.items()])
+        return format_attributes(col9_dict)
     else:
         # insert note after locus tag
         keys_list = list(col9_dict.keys())
@@ -732,7 +726,7 @@ def add_pseudogene_to_note(note_text, col9):
             | {"Note": note_text}
             | {k: col9_dict[k] for k in keys_list[locus_tag_index + 1 :]}
         )
-        return ";".join([f"{key}={value}" for key, value in new_dict.items()])
+        return format_attributes(new_dict)
 
 
 def get_ncrnas(ncrnas_file):
@@ -763,7 +757,7 @@ def get_ncrnas(ncrnas_file):
                     # TODO: this should be a parameter.
                     "inference=Rfam:15.0",
                     "locus_tag=" + locus,
-                    "product=" + product,
+                    "product=" + encode_value(product),
                     "rfam=" + model,
                 ]
                 if ncrna_class:

@@ -16,9 +16,17 @@
 
 import argparse
 import os
-import re
 import subprocess
 import sys
+from pathlib import Path
+
+# the GFF3 column 9 helpers are shared with the pipeline scripts in bin/
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+from gff3_attributes import (  # noqa: E402
+    encode_value,
+    format_attributes,
+    parse_attributes,
+)
 
 
 def load_uniprot_descriptions(uniprot_tsv):
@@ -38,22 +46,11 @@ def load_uniprot_descriptions(uniprot_tsv):
                     sys.exit("Could not get uniprot indices to load descriptions")
             else:
                 fields = line.strip().split("\t")
-                uniprot_descriptions[fields[entry_index]] = escape_reserved_characters(
+                uniprot_descriptions[fields[entry_index]] = encode_value(
                     fields[protein_name_index]
                 )
     assert len(uniprot_descriptions) > 0, "Uniprot description dictionary is empty."
     return uniprot_descriptions
-
-
-def escape_reserved_characters(string):
-    reserved_characters = [";", "=", "&"]
-    for ch in reserved_characters:
-        if ch in string:
-            if ch == ";":
-                string = string.replace(ch, "/")
-            else:
-                string = string.replace(ch, f"\{ch}")
-    return string
 
 
 def run_blast(pipeline_fasta, uniprot_fasta, blast_output):
@@ -123,10 +120,7 @@ def update_gff_with_mapping(gff_file, mapping_file, output_file, uniprot_descrip
                     and fields[2] == "CDS"
                     and fields[8].startswith("ID=")
                 ):
-                    attributes_dict = dict(
-                        re.split(r"(?<!\\)=", item)
-                        for item in re.split(r"(?<!\\);", fields[8])
-                    )
+                    attributes_dict = parse_attributes(fields[8])
                     identifier = attributes_dict["ID"]
                     if identifier.startswith("CDS:"):
                         identifier = identifier[len("CDS:") :]
@@ -143,9 +137,7 @@ def update_gff_with_mapping(gff_file, mapping_file, output_file, uniprot_descrip
                             attributes_dict["uniprot_prot_name"] = uniprot_descriptions[
                                 mapping_dict[identifier]
                             ]
-                        fields[8] = ";".join(
-                            [f"{key}={value}" for key, value in attributes_dict.items()]
-                        )
+                        fields[8] = format_attributes(attributes_dict)
                 outfile.write("\t".join(fields) + "\n")
 
 

@@ -15,7 +15,8 @@
 #
 
 import argparse
-import re
+
+from gff3_attributes import encode_value, format_attributes, parse_attributes
 
 
 def main(ipr_types_file, infile, outfile):
@@ -32,10 +33,7 @@ def main(ipr_types_file, infile, outfile):
                         line.strip().split("\t")
                     )
                     if feature == "CDS":
-                        attributes_dict = dict(
-                            re.split(r"(?<!\\)=", item)
-                            for item in re.split(r"(?<!\\);", col9)
-                        )
+                        attributes_dict = parse_attributes(col9)
                         matching_key = next(
                             (
                                 key
@@ -50,7 +48,7 @@ def main(ipr_types_file, infile, outfile):
                                 attributes_dict[matching_key],
                                 ipr_types_and_descriptions,
                             )
-                        col9_updated = update_col9(attributes_dict)
+                        col9_updated = format_attributes(attributes_dict)
                         file_out.write(
                             "\t".join(
                                 [
@@ -75,19 +73,17 @@ def main(ipr_types_file, infile, outfile):
                 file_out.write(line)
 
 
-def update_col9(attributes_dict):
-    return ";".join([f"{key}={value}" for key, value in attributes_dict.items()])
-
-
 def add_ipr_descriptions(ipr_string, ipr_types_and_descriptions):
     new_ipr_list = list()
     ipr_terms = ipr_string.split(",")
     for ipr_term in ipr_terms:
         if ipr_term in ipr_types_and_descriptions:
-            ipr_extended = "{}: {} [{}]".format(
-                ipr_term,
-                ipr_types_and_descriptions[ipr_term]["desc"],
-                ipr_types_and_descriptions[ipr_term]["type"],
+            ipr_extended = encode_value(
+                "{}: {} [{}]".format(
+                    ipr_term,
+                    ipr_types_and_descriptions[ipr_term]["desc"],
+                    ipr_types_and_descriptions[ipr_term]["type"],
+                )
             )
             new_ipr_list.append(ipr_extended)
         else:

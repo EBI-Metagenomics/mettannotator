@@ -15,7 +15,12 @@
 #
 
 import argparse
-import re
+import sys
+from pathlib import Path
+
+# the GFF3 column 9 helpers are shared with the pipeline scripts in bin/
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+from gff3_attributes import parse_attributes  # noqa: E402
 
 
 def main(infile, outfile, liftoff_file, field_from, field_to):
@@ -33,10 +38,7 @@ def main(infile, outfile, liftoff_file, field_from, field_to):
             else:
                 fields = line.strip().split("\t")
                 if fields[2] in fields_to_check:
-                    attributes_dict = dict(
-                        re.split(r"(?<!\\)=", item)
-                        for item in re.split(r"(?<!\\);", fields[8])
-                    )
+                    attributes_dict = parse_attributes(fields[8])
                     if fields[2] == "gene":
                         id = attributes_dict["ID"]
                     else:
@@ -65,9 +67,7 @@ def load_aliases(liftoff_file, field_from):
                 continue
             if not fields[2] == field_from:
                 continue
-            attributes_dict = dict(
-                re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", fields[8])
-            )
+            attributes_dict = parse_attributes(fields[8])
             if "Alias" in attributes_dict:
                 alias_dictionary[attributes_dict["ID"]] = "Alias={}".format(
                     attributes_dict["Alias"]

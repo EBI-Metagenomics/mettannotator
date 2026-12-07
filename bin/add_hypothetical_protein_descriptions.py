@@ -21,6 +21,8 @@ import sys
 from enum import Enum
 from typing import NamedTuple
 
+from gff3_attributes import encode_value, format_attributes, parse_attributes
+
 logging.basicConfig(level=logging.INFO)
 
 EVALUE_CUTOFF = 1e-10
@@ -140,10 +142,7 @@ def main(
                         col9,
                     ) = line.strip().split("\t")
                     if feature == "CDS":
-                        attributes_dict = dict(
-                            re.split(r"(?<!\\)=", item)
-                            for item in re.split(r"(?<!\\);", col9)
-                        )
+                        attributes_dict = parse_attributes(col9)
                         if attributes_dict["product"] == "hypothetical protein":
                             found_function, function_source = get_function(
                                 attributes_dict["ID"],
@@ -156,6 +155,8 @@ def main(
                                 uniref50_info,
                             )
 
+                            # UniFIRE names are already encoded by process_unifire_output.py;
+                            # everything else is plain text that is cleaned up and then encoded
                             if not function_source == "UniFIRE":
                                 found_function = clean_up_function(found_function)
                                 if function_source == "eggNOG":
@@ -169,7 +170,7 @@ def main(
                                         attributes_dict,
                                         gene_caller,
                                     )
-                            found_function = escape_reserved_characters(found_function)
+                                found_function = encode_value(found_function)
                             attributes_dict["product"] = found_function
                             if (
                                 gene_caller == GeneCaller.BAKTA
@@ -190,7 +191,7 @@ def main(
                             attributes_dict = insert_product_source(
                                 attributes_dict, gene_caller.value
                             )
-                        col9_updated = update_col9(attributes_dict)
+                        col9_updated = format_attributes(attributes_dict)
                         file_out.write(
                             "\t".join(
                                 [
@@ -402,10 +403,9 @@ def keep_or_move_to_note(
 
 
 def move_function_to_note(found_function, col9_dict):
-    # The text is written straight into column 9, so escape it like the product.
-    # The ", " separator added below is left unescaped on purpose: in GFF3 an
-    # unescaped comma separates the values of a multi-value attribute such as Note.
-    found_function = escape_reserved_characters(found_function)
+    # Encode the text, but not the ", " that joins it to an existing Note: in GFF3 an unencoded
+    # comma separates multiple values of an attribute.
+    found_function = encode_value(found_function)
     if "Note" in col9_dict.keys():
         col9_dict["Note"] = col9_dict["Note"] + ", eggNOG:" + found_function
         return col9_dict
@@ -436,10 +436,6 @@ def clean_up_function(found_function):
     ):
         found_function += " protein"
     return found_function
-
-
-def update_col9(attributes_dict):
-    return ";".join([f"{key}={value}" for key, value in attributes_dict.items()])
 
 
 def count_initial_dashes(s):
@@ -519,10 +515,9 @@ def get_function(
     uniref50_info = uniref50_info or dict()
 
     if "uf_prot_rec_fullname" in attributes_dict:
-        # UniFIRE can give several names, separated by unescaped commas and listed with UniRule
-        # first (see process_unifire_output.py); a protein gets one product, so use the first
-        unifire_names = re.split(r"(?<!\\),", attributes_dict["uf_prot_rec_fullname"])
-        return unifire_names[0], "UniFIRE"
+        # UniFIRE results can contain several protein names, separated by unencoded commas and listed with UniRule
+        # first (see process_unifire_output.py); a protein gets one product, giving priority to the first
+        return attributes_dict["uf_prot_rec_fullname"].split(",")[0], "UniFIRE"
     if acc in ipr_info and "Family" in ipr_info[acc]:
         func_description, source = get_description_and_source(ipr_info[acc], "Family")
         if func_description:
@@ -1092,44 +1087,6 @@ def save_to_dict(
         )
 
     return res_dict
-
-
-def escape_reserved_characters(string):
-    string = replace_commas(string)
-    reserved_characters = [";", "=", "&"]
-    for ch in reserved_characters:
-        if ch in string:
-            if ch == ";":
-                string = string.replace(ch, "/")
-            else:
-                string = string.replace(ch, f"\{ch}")
-    return string
-
-
-def is_comma_surrounded_by_digits(text):
-    for i in range(1, len(text) - 1):
-        if text[i] == "," and text[i - 1].isdigit() and text[i + 1].isdigit():
-            return True
-    return False
-
-
-def replace_commas(input_string):
-    if "," not in input_string:
-        # If there are no commas, do nothing
-        return input_string
-    result = ""
-    i = 0
-    while i < len(input_string):
-        if input_string[i] == ",":
-            if is_comma_surrounded_by_digits(input_string[i - 1 : i + 2]):
-                result += "%2C"
-            else:
-                result += "/"
-            i += 1  # Skip the next character as it's already processed
-        else:
-            result += input_string[i]
-            i += 1
-    return result
 
 
 def reformat_domain(string):

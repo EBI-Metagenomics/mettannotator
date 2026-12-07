@@ -15,7 +15,8 @@
 #
 
 import argparse
-import re
+
+from gff3_attributes import format_attributes, parse_attributes
 
 
 def main(infile, outfile):
@@ -40,9 +41,7 @@ def modify_line(line):
         return line.strip()
 
     # Parse the 9th field into key-value pairs
-    attributes_dict = dict(
-        re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", columns[8])
-    )
+    attributes_dict = parse_attributes(columns[8])
     # UniRef is not an INSDC db_xref database, so UniRef cross-references are moved into Note
     attributes_dict = move_uniref_dbxref_to_note(attributes_dict)
 
@@ -92,7 +91,7 @@ def modify_line(line):
     attributes_dict = move_values_to_note(attributes_dict, attributes_to_move_to_note)
 
     # Reconstruct the 9th field
-    columns[8] = ";".join([f"{key}={value}" for key, value in attributes_dict.items()])
+    columns[8] = format_attributes(attributes_dict)
 
     # Return the modified line
     return "\t".join(columns)

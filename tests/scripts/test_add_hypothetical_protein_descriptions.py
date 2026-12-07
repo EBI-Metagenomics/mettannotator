@@ -14,7 +14,6 @@
 # limitations under the License.
 
 import copy
-import re
 
 import pytest
 
@@ -23,7 +22,6 @@ from bin.add_hypothetical_protein_descriptions import (
     UnirefHit,
     add_uniref_attributes,
     clean_up_function,
-    escape_reserved_characters,
     get_function,
     insert_product_source,
     is_informative_uniref_name,
@@ -33,6 +31,7 @@ from bin.add_hypothetical_protein_descriptions import (
     move_function_to_note,
     parse_uniref_title,
 )
+from bin.gff3_attributes import parse_attributes
 
 DIAMOND_HEADER = (
     "qseqid\tstitle\tqlen\tslen\tlength\tqcovhsp\tpident\tevalue\tbitscore\tscovhsp"
@@ -185,12 +184,6 @@ def test_insert_product_source(setup_data):
     }
 
 
-def test_escape_reserved_characters():
-    func = "2,3-containing domain, functional protein; integrase"
-    result = escape_reserved_characters(func)
-    assert result == "2%2C3-containing domain/ functional protein/ integrase"
-
-
 def test_clean_up_function_domain():
     func = "ATPase, nucleotide binding domain"
     result = clean_up_function(func)
@@ -245,9 +238,7 @@ def test_move_function_to_note_with_existing_note():
         ]
     )
 
-    col9_dict = dict(
-        re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", col9_with_note)
-    )
+    col9_dict = parse_attributes(col9_with_note)
 
     expected_result = {
         "ID": "BU_ATCC8492_03165",
@@ -273,9 +264,7 @@ def test_move_function_to_note_with_no_note():
             "eggNOG=411479.BACUNI_03969",
         ]
     )
-    col9_dict = dict(
-        re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", col9_no_note)
-    )
+    col9_dict = parse_attributes(col9_no_note)
     expected_result = {
         "ID": "BU_ATCC8492_00043",
         "inference": "ab initio prediction:Prodigal:002006",
@@ -289,10 +278,10 @@ def test_move_function_to_note_with_no_note():
     assert result == expected_result
 
 
-def test_move_function_to_note_escapes_reserved_characters():
+def test_move_function_to_note_encodes_reserved_characters():
     col9_dict = {"ID": "P1", "locus_tag": "P1", "Note": "existing note"}
     result = move_function_to_note("Converts A=B; uses C, D & E", col9_dict)
-    assert result["Note"] == r"existing note, eggNOG:Converts A\=B/ uses C/ D \& E"
+    assert result["Note"] == "existing note, eggNOG:Converts A%3DB%3B uses C%2C D %26 E"
 
 
 def test_main_note_from_eggnog_keeps_gff_parseable(tmp_path):
@@ -311,10 +300,8 @@ def test_main_note_from_eggnog_keeps_gff_parseable(tmp_path):
     main(None, None, None, str(eggnog), str(gff_in), str(gff_out))
 
     col9 = gff_out.read_text().splitlines()[-1].split("\t")[8]
-    attributes = dict(
-        re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", col9)
-    )
-    assert attributes["Note"] == r"eggNOG:This enzyme catalyzes A\=B/ see also C"
+    attributes = parse_attributes(col9)
+    assert attributes["Note"] == "eggNOG:This enzyme catalyzes A%3DB%3B see also C"
     assert attributes["product"] == "hypothetical protein"
     assert attributes["product_source"] == "prokka"
 
@@ -489,10 +476,10 @@ def test_get_function_unifire_beats_uniref(setup_data, uniref_hits):
 
 def test_get_function_unifire_uses_first_of_several_names(setup_data):
     eggnog_annot, attributes_dict, ipr_info, ipr_memberdb_only = setup_data
-    # several names are separated by unescaped commas; an escaped comma is part of a name
+    # several names are separated by unencoded commas; an encoded comma is part of a name
     attributes = dict(
         attributes_dict,
-        uf_prot_rec_fullname=r"Phosphate permease\, subunit A,Phosphate permease",
+        uf_prot_rec_fullname="Phosphate permease%2C subunit A,Phosphate permease",
     )
     result = get_function(
         "my_id",
@@ -502,7 +489,7 @@ def test_get_function_unifire_uses_first_of_several_names(setup_data):
         ipr_memberdb_only,
         GeneCaller.PROKKA,
     )
-    assert result == (r"Phosphate permease\, subunit A", "UniFIRE")
+    assert result == ("Phosphate permease%2C subunit A", "UniFIRE")
 
 
 def test_get_function_interpro_family_beats_uniref90(setup_data, uniref_hits):
@@ -660,7 +647,7 @@ def test_main_writes_uniref_product_and_hit_attributes(tmp_path):
     col9 = [line.split("\t")[8] for line in lines]
     assert col9[0] == (
         f"ID=LOC_00001;{prodigal};locus_tag=LOC_00001;"
-        "product=Thioredoxin/ reductase;product_source=UniRef90;Dbxref=UniRef:UniRef90_A0A1;"
+        "product=Thioredoxin%3B reductase;product_source=UniRef90;Dbxref=UniRef:UniRef90_A0A1;"
         "uniref_identity=97.3;uniref_qcov=99.1;uniref_scov=96.4"
     )
     assert col9[1] == (

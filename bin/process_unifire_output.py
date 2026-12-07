@@ -19,6 +19,8 @@ import csv
 import logging
 import re
 
+from gff3_attributes import encode_value
+
 logging.basicConfig(level=logging.INFO)
 
 
@@ -95,7 +97,7 @@ def combine_and_print(arba_dict, unirule_dict, pirsr_dict, gff, outfile):
                                         combined_dict[key] = value.copy()
                         if len(combined_dict) > 0:
                             combined_dict = condense_dict(combined_dict)
-                            combined_dict = escape_reserved_characters(combined_dict)
+                            combined_dict = encode_values(combined_dict)
                             added_annot = ""
                             for key, value in combined_dict.items():
                                 if key in fields_dict:
@@ -122,31 +124,12 @@ def combine_and_print(arba_dict, unirule_dict, pirsr_dict, gff, outfile):
                         file_out.write(line)
 
 
-def escape_reserved_characters(combined_dict):
-    reserved_characters = [";", "=", "&", ","]
-    for key, list_of_values in combined_dict.items():
-        remove_values = list()
-        add_values = list()
-        for value in list_of_values:
-            changes_flag = False
-            old_value = value
-            if value.endswith(";"):
-                value = value[:-1]
-                changes_flag = True
-            for ch in reserved_characters:
-                if ch in value:
-                    changes_flag = True
-                    value = value.replace(ch, f"\{ch}")
-            if changes_flag:
-                remove_values.append(old_value)
-                add_values.append(value)
-        for v in remove_values:
-            list_of_values.remove(v)
-        for v in add_values:
-            list_of_values.append(v)
-        combined_dict[key] = list_of_values
-
-    return combined_dict
+def encode_values(combined_dict):
+    """Encode every value for column 9; a trailing semicolon in a UniFIRE value is dropped."""
+    return {
+        key: [encode_value(value.removesuffix(";")) for value in values]
+        for key, values in combined_dict.items()
+    }
 
 
 def condense_dict(combined_dict):

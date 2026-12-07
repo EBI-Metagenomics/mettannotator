@@ -2,8 +2,8 @@ import pytest
 
 from bin.normalize_ensembl_gff import (
     col9_to_dict,
-    decode_description,
     normalise,
+    normalise_description,
     parse_col9,
 )
 
@@ -95,32 +95,41 @@ def test_col9_to_dict_last_wins_on_duplicate_keys():
 
 
 # ---------------------------------------------------------------------------
-# decode_description
+# normalise_description
 # ---------------------------------------------------------------------------
 
 
-def test_decode_description_url_encoded_spaces():
-    assert decode_description("DNA%20repair%20protein") == "DNA repair protein"
+def test_normalise_description_url_encoded_spaces():
+    assert normalise_description("DNA%20repair%20protein") == "DNA repair protein"
 
 
-def test_decode_description_semicolons_replaced_with_comma():
-    assert decode_description("func1;func2") == "func1,func2"
+def test_normalise_description_encodes_semicolons():
+    assert normalise_description("func1;func2") == "func1%3Bfunc2"
 
 
-def test_decode_description_percent_encoded_semicolon():
-    assert decode_description("func1%3Bfunc2") == "func1,func2"
+def test_normalise_description_keeps_encoded_semicolon():
+    assert normalise_description("func1%3Bfunc2") == "func1%3Bfunc2"
 
 
-def test_decode_description_strips_whitespace():
-    assert decode_description("  protein  ") == "protein"
+def test_normalise_description_encodes_commas():
+    assert normalise_description("ATP synthase F0%2C A subunit") == (
+        "ATP synthase F0%2C A subunit"
+    )
+    assert normalise_description("ATP synthase F0, A subunit") == (
+        "ATP synthase F0%2C A subunit"
+    )
 
 
-def test_decode_description_empty_string():
-    assert decode_description("") == ""
+def test_normalise_description_strips_whitespace():
+    assert normalise_description("  protein  ") == "protein"
 
 
-def test_decode_description_no_encoding():
-    assert decode_description("kinase") == "kinase"
+def test_normalise_description_empty_string():
+    assert normalise_description("") == ""
+
+
+def test_normalise_description_no_encoding():
+    assert normalise_description("kinase") == "kinase"
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +265,7 @@ def test_cds_description_url_decoded(tmp_path):
     assert "product=DNA repair protein" in cl[0]
 
 
-def test_cds_description_semicolons_replaced(tmp_path):
+def test_cds_description_semicolons_encoded(tmp_path):
     gene = (
         "contig_1\tEnsembl\tgene\t1\t100\t.\t+\t.\t"
         "ID=gene:G4;gene_id=G4;description=func1%3Bfunc2\n"
@@ -270,4 +279,4 @@ def test_cds_description_semicolons_replaced(tmp_path):
         "ID=CDS:P004;Parent=transcript:T004;protein_id=P004\n"
     )
     cl = cds(run(tmp_path, gene, mrna, cds_line))
-    assert "product=func1,func2" in cl[0]
+    assert "product=func1%3Bfunc2" in cl[0]

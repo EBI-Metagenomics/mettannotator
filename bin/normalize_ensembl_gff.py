@@ -13,6 +13,8 @@ import argparse
 import sys
 import urllib.parse
 
+from gff3_attributes import encode_value
+
 SKIP_FEATURES = {
     "mRNA",
     "exon",
@@ -55,12 +57,12 @@ def col9_to_dict(col9):
     return {k: v for k, v in parse_col9(col9)}
 
 
-def decode_description(text):
-    """URL-decode an Ensembl description field and sanitise for GFF3 col9."""
-    text = urllib.parse.unquote(text)
-    # Semicolons are col9 attribute separators — replace to avoid parse errors
-    text = text.replace(";", ",")
-    return text.strip()
+def normalise_description(text):
+    """
+    Ensembl percent-encodes more than GFF3 requires (e.g. spaces as %20): decode the description
+    fully, then encode only the characters GFF3 reserves, so the product reads normally.
+    """
+    return encode_value(urllib.parse.unquote(text).strip())
 
 
 def normalise(in_gff, out_gff):
@@ -82,7 +84,7 @@ def normalise(in_gff, out_gff):
             if feature == "gene":
                 # gene_id attribute is the stable identifier (e.g. ABAYE0001)
                 gid = attrs.get("gene_id") or attrs.get("ID", "").removeprefix("gene:")
-                desc = decode_description(attrs.get("description", ""))
+                desc = normalise_description(attrs.get("description", ""))
                 name = attrs.get("Name")
                 gene_info[gid] = {"name": name, "description": desc or None}
 

@@ -15,7 +15,12 @@
 #
 
 import argparse
-import re
+import sys
+from pathlib import Path
+
+# the GFF3 column 9 helpers are shared with the pipeline scripts in bin/
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+from gff3_attributes import parse_attributes  # noqa: E402
 
 
 def main(mobilome_file, infile, outfile):
@@ -76,10 +81,7 @@ def main(mobilome_file, infile, outfile):
                         if feature == "CDS":
                             # extract information to add to the CDS
                             mge_col9 = line_to_print.strip().split("\t")[8]
-                            attributes_dict = dict(
-                                re.split(r"(?<!\\)=", item)
-                                for item in re.split(r"(?<!\\);", mge_col9)
-                            )
+                            attributes_dict = parse_attributes(mge_col9)
                             mge_ids.append(attributes_dict["ID"])
                             if "merged_types" in attributes_dict:
                                 mge_types.append(attributes_dict["merged_types"])
