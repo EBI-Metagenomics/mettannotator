@@ -560,7 +560,7 @@ The following logic is used by `mettannotator` to fill out the `product` field i
 
 If the gene caller labelled a protein as hypothetical, the first of these sources that has a usable match provides the product:
 
-1. UniFIRE recommended name
+1. UniFIRE recommended name (UniRule is prioritised over ARBA)
 2. InterPro Family (NCBIfam, then Pfam, then other member databases)
 3. UniRef90 cluster name
 4. InterPro Domain (NCBIfam, then Pfam, then other member databases)
