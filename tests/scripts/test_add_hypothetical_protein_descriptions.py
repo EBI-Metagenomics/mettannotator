@@ -22,16 +22,18 @@ from bin.add_hypothetical_protein_descriptions import (
     GeneCaller,
     UnirefHit,
     add_uniref_attributes,
+    classify_uniref_name,
     clean_up_function,
     escape_reserved_characters,
     get_function,
     insert_product_source,
     is_informative_uniref_name,
     keep_or_move_to_note,
-    load_uniref,
+    load_uniref_hits,
     main,
     move_function_to_note,
     parse_uniref_title,
+    save_to_dict,
 )
 
 DIAMOND_HEADER = (
@@ -318,6 +320,31 @@ def test_main_note_from_eggnog_keeps_gff_parseable(tmp_path):
     assert attributes["product"] == "hypothetical protein"
     assert attributes["product_source"] == "prokka"
 
+
+@pytest.mark.parametrize("order", ["best_first", "best_last"])
+def test_save_to_dict_memberdb_only_keeps_best_match(order):
+    hits = [(0.95, "Good long match"), (0.13, "Poor short match")]
+    if order == "best_last":
+        hits.reverse()
+    res_dict = dict()
+    for perc_match, desc in hits:
+        res_dict = save_to_dict(
+            res_dict, "P1", "Pfam", perc_match, "-", desc, "no_type", None
+        )
+    entry = res_dict["P1"]["no_type"]["Pfam"]
+    assert entry["sig_desc"] == "Good long match"
+    assert entry["match"] == 0.95
+
+
+def test_save_to_dict_family_prefers_lower_level_over_better_match():
+    res_dict = save_to_dict(dict(), "P1", "Pfam", 0.9, "Broad", "-", "Family", 0)
+    res_dict = save_to_dict(res_dict, "P1", "Pfam", 0.5, "Specific", "-", "Family", 2)
+    res_dict = save_to_dict(
+        res_dict, "P1", "Pfam", 0.95, "Broad again", "-", "Family", 0
+    )
+    assert res_dict["P1"]["Family"]["Pfam"]["ipr_desc"] == "Specific"
+
+
 # ---------------------------------------------------------------------------
 # UniRef
 # ---------------------------------------------------------------------------
@@ -368,6 +395,36 @@ def test_parse_uniref_title_not_uniref():
         "Unknown protein",
         "DUF4974 domain-containing protein",
         "DUF1016 family protein",
+        # localisation only
+        "Exported protein",
+        "Putative exported protein",
+        "Secreted protein",
+        "Extracellular protein",
+        "Membrane protein",
+        "Putative membrane protein",
+        "Integral membrane protein",
+        "Inner membrane protein",
+        "Outer membrane protein",
+        "Transmembrane protein",
+        "Membrane-associated protein",
+        "Cell surface protein",
+        "Surface protein",
+        "Cell wall-anchored protein",
+        "Periplasmic protein",
+        "Exported membrane protein",
+        "Lipoprotein",
+        "Putative lipoprotein",
+        "Outer membrane lipoprotein",
+        "Membrane lipoprotein",
+        # other low-information names
+        "Conserved protein",
+        "Conserved membrane protein",
+        "Protein YhgN",
+        "Putative protein YdfX",
+        "ORF123",
+        "Orf12 protein",
+        "Gp45",
+        "gp 7",
         "",
     ],
 )
@@ -383,13 +440,26 @@ def test_uninformative_uniref_names(name):
         "SusC/RagA family TonB-linked outer membrane protein",
         "UPF0056 inner membrane protein YhgN",
         "Putative ABC transporter permease",
+        # contain a localisation word but also say what the protein is or does
+        "Outer membrane protein A",
+        "Outer membrane protein assembly factor BamA",
+        "Membrane protein insertase YidC",
+        "Lipoprotein signal peptidase",
+        "Outer membrane lipoprotein carrier protein LolA",
+        "Secreted effector protein",
+        "Cell surface glycoprotein",
+        "Periplasmic binding protein",
+        "Membrane transport protein",
+        "Protein TolB",
+        "ORF1ab polyprotein",
+        "Gp45 tail fiber protein",
     ],
 )
 def test_informative_uniref_names(name):
     assert is_informative_uniref_name(name)
 
 
-def test_load_uniref_filters_and_picks_best_informative_hit(tmp_path):
+def test_load_uniref_hits_filters_and_picks_best_informative_hit(tmp_path):
     tsv = tmp_path / "hits.tsv"
     tsv.write_text(
         "\n".join(
@@ -424,13 +494,15 @@ def test_load_uniref_filters_and_picks_best_informative_hit(tmp_path):
         )
         + "\n"
     )
-    assert load_uniref(str(tsv)) == {
+    informative, weak = load_uniref_hits(str(tsv))
+    assert informative == {
         "p1": UnirefHit("Adenylate kinase", "UniRef90_BBB", "95", "98.5", "97.1"),
         "p5": UnirefHit("Rubredoxin", "UniRef90_HHH", "98", "100", "95.2"),
     }
+    assert weak == {}
 
 
-def test_load_uniref_identity_cutoff_is_50_and_inclusive(tmp_path):
+def test_load_uniref_hits_identity_cutoff_is_50_and_inclusive(tmp_path):
     tsv = tmp_path / "hits.tsv"
     tsv.write_text(
         "\n".join(
@@ -441,16 +513,17 @@ def test_load_uniref_identity_cutoff_is_50_and_inclusive(tmp_path):
         )
         + "\n"
     )
-    assert load_uniref(str(tsv)) == {
+    informative, _ = load_uniref_hits(str(tsv))
+    assert informative == {
         "p1": UnirefHit("Thioredoxin", "UniRef90_AAA", "50.0", "100", "95.2")
     }
 
 
-def test_load_uniref_empty_or_missing(tmp_path):
+def test_load_uniref_hits_empty_or_missing(tmp_path):
     empty = tmp_path / "empty.tsv"
     empty.write_text("")
-    assert load_uniref(str(empty)) == {}
-    assert load_uniref(None) == {}
+    assert load_uniref_hits(str(empty)) == ({}, {})
+    assert load_uniref_hits(None) == ({}, {})
 
 
 @pytest.fixture
@@ -560,6 +633,185 @@ def test_get_function_fast_mode_uniref_order(setup_data, uniref_hits):
         "eggnog function",
         "eggNOG",
     )
+
+
+# ---------------------------------------------------------------------------
+# Weak (localisation-only) UniRef names
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("Exported protein", "weak"),
+        ("Putative secreted protein", "weak"),
+        ("Integral membrane protein", "weak"),
+        ("Conserved membrane protein", "weak"),
+        ("Lipoprotein", "weak"),
+        ("Outer membrane lipoprotein", "weak"),
+        ("Uncharacterized membrane protein", "uninformative"),
+        ("Conserved protein", "uninformative"),
+        ("Hypothetical protein", "uninformative"),
+        ("", "uninformative"),
+        ("Outer membrane protein A", "informative"),
+        ("Lipoprotein signal peptidase", "informative"),
+        ("SusC/RagA family TonB-linked outer membrane protein", "informative"),
+    ],
+)
+def test_classify_uniref_name(name, expected):
+    assert classify_uniref_name(name) == expected
+
+
+def test_load_uniref_hits_keeps_weak_names_separately(tmp_path):
+    tsv = tmp_path / "uniref90.tsv"
+    tsv.write_text(
+        "\n".join(
+            [
+                DIAMOND_HEADER,
+                # weak name with the best score, then an informative one: the informative
+                # one is used at the normal level, the weak one is kept as a fallback
+                diamond_line("P1", "UniRef90_A1", "Lipoprotein", 95, bitscore="500"),
+                diamond_line(
+                    "P1", "UniRef90_A2", "SusD family protein", 60, bitscore="200"
+                ),
+                # weak names only: the best-scoring weak name is the fallback
+                diamond_line(
+                    "P2", "UniRef90_B1", "Exported protein", 80, bitscore="300"
+                ),
+                diamond_line(
+                    "P2", "UniRef90_B2", "Membrane protein", 90, bitscore="400"
+                ),
+                # uninformative names are dropped entirely
+                diamond_line("P3", "UniRef90_C1", "Uncharacterized protein", 99),
+            ]
+        )
+        + "\n"
+    )
+    informative, weak = load_uniref_hits(str(tsv))
+    assert {acc: hit.cluster for acc, hit in informative.items()} == {
+        "P1": "UniRef90_A2"
+    }
+    assert {acc: hit.cluster for acc, hit in weak.items()} == {
+        "P1": "UniRef90_A1",
+        "P2": "UniRef90_B2",
+    }
+
+
+@pytest.fixture
+def weak_uniref_hits():
+    uniref90_weak = {
+        "my_id": UnirefHit("Lipoprotein", "UniRef90_WWW", "92", "98", "97")
+    }
+    uniref50_weak = {
+        "my_id": UnirefHit("Membrane protein", "UniRef50_VVV", "55", "90", "88")
+    }
+    return uniref90_weak, uniref50_weak
+
+
+def call_get_function_with_weak(
+    attributes_dict, eggnog, ipr, memberdb, uniref90_weak, uniref50_weak
+):
+    return get_function(
+        "my_id",
+        attributes_dict,
+        eggnog,
+        ipr,
+        memberdb,
+        GeneCaller.PROKKA,
+        {},
+        {},
+        uniref90_weak,
+        uniref50_weak,
+    )
+
+
+def test_get_function_interpro_domain_beats_weak_uniref(setup_data, weak_uniref_hits):
+    eggnog_annot, attributes_dict, ipr_info, _ = setup_data
+    ipr_domain_only = {"my_id": {"Domain": ipr_info["my_id"]["Domain"]}}
+    result = call_get_function_with_weak(
+        attributes_dict, eggnog_annot, ipr_domain_only, {}, *weak_uniref_hits
+    )
+    assert result == ("CDD Domain function", "InterPro(CDD)")
+
+
+def test_get_function_eggnog_beats_weak_uniref(setup_data, weak_uniref_hits):
+    eggnog_annot, attributes_dict, _, _ = setup_data
+    result = call_get_function_with_weak(
+        attributes_dict, eggnog_annot, {}, {}, *weak_uniref_hits
+    )
+    assert result == ("eggnog function", "eggNOG")
+
+
+def test_get_function_weak_uniref_is_last_resort(setup_data, weak_uniref_hits):
+    _, attributes_dict, _, _ = setup_data
+    uniref90_weak, uniref50_weak = weak_uniref_hits
+    assert call_get_function_with_weak(
+        attributes_dict, {}, {}, {}, uniref90_weak, uniref50_weak
+    ) == ("Lipoprotein", "UniRef90(weak)")
+    assert call_get_function_with_weak(
+        attributes_dict, {}, {}, {}, {}, uniref50_weak
+    ) == ("Membrane protein", "UniRef50(weak)")
+    assert call_get_function_with_weak(attributes_dict, {}, {}, {}, {}, {}) == (
+        "hypothetical protein",
+        "prokka",
+    )
+
+
+def test_main_weak_uniref_fallback(tmp_path):
+    gff = tmp_path / "in.gff"
+    gff.write_text(
+        "##gff-version 3\n"
+        "contig_1\tProdigal:002006\tCDS\t1\t300\t.\t+\t0\t"
+        "ID=LOC_00001;locus_tag=LOC_00001;product=hypothetical protein\n"
+        "contig_1\tProdigal:002006\tCDS\t400\t700\t.\t+\t0\t"
+        "ID=LOC_00002;locus_tag=LOC_00002;product=hypothetical protein\n"
+        "contig_1\tProdigal:002006\tCDS\t800\t1100\t.\t+\t0\t"
+        "ID=LOC_00003;locus_tag=LOC_00003;product=hypothetical protein\n"
+    )
+    # LOC_00002: eggNOG gives a usable name, which wins over the weak UniRef name
+    # LOC_00003: eggNOG gives a sentence, which goes to Note; the weak UniRef name is used instead
+    eggnog = tmp_path / "eggnog.tsv"
+    eggnog.write_text(
+        "#query\tseed\tevalue\tscore\tog\tmax\tcat\tdesc\n"
+        "LOC_00002\tx\t1e-50\t100\tog\tx\tS\tSusD family protein\n"
+        "LOC_00003\tx\t1e-50\t100\tog\tx\tS\tThis protein is involved in transport\n"
+    )
+    uniref90 = tmp_path / "uniref90.tsv"
+    uniref90.write_text(
+        "\n".join(
+            [
+                DIAMOND_HEADER,
+                diamond_line("LOC_00001", "UniRef90_A1", "Lipoprotein", 91, qcov="97"),
+                diamond_line("LOC_00002", "UniRef90_A2", "Exported protein", 88),
+                diamond_line("LOC_00003", "UniRef90_A3", "Membrane protein", 85),
+            ]
+        )
+        + "\n"
+    )
+    out = tmp_path / "out.gff"
+    main(None, None, None, str(eggnog), str(gff), str(out), uniref90_file=str(uniref90))
+    # the internal "(weak)" label must never reach the output
+    assert "(weak)" not in out.read_text()
+
+    rows = [line.split("\t")[8] for line in out.read_text().splitlines()[1:]]
+    attributes = [
+        dict(re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", col9))
+        for col9 in rows
+    ]
+    assert attributes[0]["product"] == "Lipoprotein"
+    assert attributes[0]["product_source"] == "UniRef90"
+    assert attributes[0]["Dbxref"] == "UniRef:UniRef90_A1"
+    assert attributes[0]["uniref_identity"] == "91"
+    assert attributes[0]["uniref_qcov"] == "97"
+
+    assert attributes[1]["product"] == "SusD family protein"
+    assert attributes[1]["product_source"] == "eggNOG"
+    assert "Dbxref" not in attributes[1]
+
+    assert attributes[2]["product"] == "Membrane protein"
+    assert attributes[2]["product_source"] == "UniRef90"
+    assert attributes[2]["Note"] == "eggNOG:This protein is involved in transport"
+    assert attributes[2]["Dbxref"] == "UniRef:UniRef90_A3"
 
 
 def test_main_writes_uniref_product_and_hit_attributes(tmp_path):
