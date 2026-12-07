@@ -114,7 +114,7 @@ def main(
     if ipr_file:
         levels = load_hierarchy(hierarchy_file)
         ipr_types = load_ipr_types(ipr_types_file)
-        ipr_info, ipr_memberdb_only, _ = load_ipr(ipr_file, ipr_types, levels)
+        ipr_info, ipr_memberdb_only, _ = load_ipr(ipr_file, ipr_types)
     else:
         ipr_info = dict()
         ipr_memberdb_only = dict()
@@ -963,7 +963,6 @@ def load_ipr_types(ipr_types_file):
 
 def load_ipr(file, ipr_types, ipr_levels):
     ipr_info = dict()  # hit is assigned an interpro id
-    ipr_leveled_info = dict()
     ipr_memberdb_only = dict()  # hit only exists in a member database
 
     with open(file) as file_in:
@@ -1058,7 +1057,7 @@ def load_ipr(file, ipr_types, ipr_levels):
                     "no_type",
                     None,
                 )
-    return ipr_info, ipr_memberdb_only, ipr_leveled_info
+    return ipr_info, ipr_memberdb_only
 
 
 def save_to_dict(
