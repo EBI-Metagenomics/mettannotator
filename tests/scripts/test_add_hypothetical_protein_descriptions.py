@@ -289,6 +289,35 @@ def test_move_function_to_note_with_no_note():
     assert result == expected_result
 
 
+def test_move_function_to_note_escapes_reserved_characters():
+    col9_dict = {"ID": "P1", "locus_tag": "P1", "Note": "existing note"}
+    result = move_function_to_note("Converts A=B; uses C, D & E", col9_dict)
+    assert result["Note"] == r"existing note, eggNOG:Converts A\=B/ uses C/ D \& E"
+
+
+def test_main_note_from_eggnog_keeps_gff_parseable(tmp_path):
+    gff_in = tmp_path / "in.gff"
+    gff_in.write_text(
+        "##gff-version 3\n"
+        "c1\tProkka\tCDS\t1\t300\t.\t+\t0\t"
+        "ID=P1;locus_tag=P1;product=hypothetical protein\n"
+    )
+    eggnog = tmp_path / "eggnog.tsv"
+    eggnog.write_text(
+        "#query\tseed\tevalue\tscore\tog\tmax\tcat\tdesc\n"
+        "P1\tx\t1e-50\t100\tog\tx\tS\tThis enzyme catalyzes A=B; see also C\n"
+    )
+    gff_out = tmp_path / "out.gff"
+    main(None, None, None, str(eggnog), str(gff_in), str(gff_out))
+
+    col9 = gff_out.read_text().splitlines()[-1].split("\t")[8]
+    attributes = dict(
+        re.split(r"(?<!\\)=", item) for item in re.split(r"(?<!\\);", col9)
+    )
+    assert attributes["Note"] == r"eggNOG:This enzyme catalyzes A\=B/ see also C"
+    assert attributes["product"] == "hypothetical protein"
+    assert attributes["product_source"] == "prokka"
+
 # ---------------------------------------------------------------------------
 # UniRef
 # ---------------------------------------------------------------------------
