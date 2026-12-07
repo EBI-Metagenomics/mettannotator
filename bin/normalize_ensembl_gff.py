@@ -11,9 +11,8 @@
 
 import argparse
 import sys
-import urllib.parse
 
-from gff3_attributes import encode_value
+from gff3_attributes import decode_value, encode_value
 
 SKIP_FEATURES = {
     "mRNA",
@@ -62,7 +61,7 @@ def normalise_description(text):
     Ensembl percent-encodes more than GFF3 requires (e.g. spaces as %20): decode the description
     fully, then encode only the characters GFF3 reserves, so the product reads normally.
     """
-    return encode_value(urllib.parse.unquote(text).strip())
+    return encode_value(decode_value(text).strip())
 
 
 def normalise(in_gff, out_gff):
