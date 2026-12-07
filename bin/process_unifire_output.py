@@ -65,7 +65,9 @@ def combine_and_print(arba_dict, unirule_dict, pirsr_dict, gff, outfile):
     }
 
     fasta_flag = False
-    list_of_dicts = [arba_dict, unirule_dict, pirsr_dict]
+    # UniRule comes first so that, when both UniRule and ARBA name a protein, the curated UniRule
+    # name is listed first; add_hypothetical_protein_descriptions.py uses the first name as the product
+    list_of_dicts = [unirule_dict, arba_dict, pirsr_dict]
     with open(outfile, "w") as file_out, open(gff) as file_in:
         writer = csv.writer(file_out, delimiter="\t")
         for line in file_in:
@@ -149,7 +151,9 @@ def escape_reserved_characters(combined_dict):
 
 def condense_dict(combined_dict):
     for key, list_to_condense in combined_dict.items():
-        list_to_condense = list(set(list_to_condense))
+        # dict.fromkeys removes duplicates and keeps the input order, so the
+        # output is the same on every run
+        list_to_condense = list(dict.fromkeys(list_to_condense))
         if key == "keyword":
             list_to_condense = collapse_keywords(list_to_condense)
         combined_dict[key] = list_to_condense
@@ -196,7 +200,9 @@ def load_pirsr(pirsr):
                 )
         if "chebi" in results_dict[record]:
             if len(results_dict[record]["chebi"]) > 1:
-                results_dict[record]["chebi"] = list(set(results_dict[record]["chebi"]))
+                results_dict[record]["chebi"] = list(
+                    dict.fromkeys(results_dict[record]["chebi"])
+                )
     return results_dict
 
 
@@ -237,7 +243,7 @@ def collapse_keywords(keyword_list):
                 redundant = True
         if not redundant:
             collapsed_list.append(keyword)
-    collapsed_list = list(set(collapsed_list))
+    collapsed_list = list(dict.fromkeys(collapsed_list))
     return collapsed_list
 
 
