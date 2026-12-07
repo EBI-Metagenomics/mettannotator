@@ -1,4 +1,4 @@
-process NORMALIZE_ENSEMBL_GFF {
+process NORMALISE_ENSEMBL_GFF {
 
     tag "${meta.prefix}"
 
@@ -17,7 +17,7 @@ process NORMALIZE_ENSEMBL_GFF {
 
     script:
     """
-    normalize_ensembl_gff.py \\
+    normalise_ensembl_gff.py \\
         -i ${ensembl_gff} \\
         -o ${meta.prefix}_normalised.gff
 

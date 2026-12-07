@@ -1,6 +1,6 @@
 import pytest
 
-from bin.normalize_ensembl_gff import (
+from bin.normalise_ensembl_gff import (
     col9_to_dict,
     normalise,
     normalise_description,

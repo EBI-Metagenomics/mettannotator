@@ -4,7 +4,7 @@ include { PROKKA as PROKKA_COMPLIANT                 } from '../modules/local/pr
 include { RENAME_CONTIGS as SHORTEN_CONTIG_NAMES     } from '../modules/local/rename_contigs'
 include { RENAME_CONTIGS as REVERT_CONTIG_RENAMING   } from '../modules/local/rename_contigs'
 include { BAKTA_BAKTA                                } from '../modules/nf-core/bakta/bakta/main'
-include { NORMALIZE_ENSEMBL_GFF                      } from '../modules/local/normalize_ensembl_gff'
+include { NORMALISE_ENSEMBL_GFF                      } from '../modules/local/normalise_ensembl_gff'
 include { GFF_TO_GBK                                 } from '../modules/local/gff_to_gbk'
 
 workflow GENE_CALLING {
@@ -37,10 +37,10 @@ workflow GENE_CALLING {
         direct:  true   // prokka or bakta — GFF used as-is
     }.set { ext_gc_branches }
 
-    NORMALIZE_ENSEMBL_GFF(
+    NORMALISE_ENSEMBL_GFF(
         ext_gc_branches.ensembl.map { meta, _assembly, gff, _faa, _gbk -> [meta, gff] }
     )
-    ch_versions = ch_versions.mix(NORMALIZE_ENSEMBL_GFF.out.versions)
+    ch_versions = ch_versions.mix(NORMALISE_ENSEMBL_GFF.out.versions)
 
     // Ensembl samples with a user-supplied GBK skip GFF_TO_GBK.
     ext_gc_branches.ensembl.branch {
@@ -49,13 +49,13 @@ workflow GENE_CALLING {
     }.set { ensembl_gbk_branches }
 
     GFF_TO_GBK(
-        NORMALIZE_ENSEMBL_GFF.out.normalised_gff
+        NORMALISE_ENSEMBL_GFF.out.normalised_gff
             .join( ensembl_gbk_branches.needs_gbk.map { meta, _assembly, _gff, faa, _gbk -> [meta, faa] } )
             .join( ensembl_gbk_branches.needs_gbk.map { meta, assembly, _gff, _faa, _gbk -> [meta, assembly] } )
     )
     ch_versions = ch_versions.mix(GFF_TO_GBK.out.versions)
 
-    ext_annotations_gff = NORMALIZE_ENSEMBL_GFF.out.normalised_gff
+    ext_annotations_gff = NORMALISE_ENSEMBL_GFF.out.normalised_gff
         .mix( ext_gc_branches.direct.map { meta, _assembly, gff, _faa, _gbk -> [meta, gff] } )
     ext_annotations_faa = ext_gc_branches.ensembl.map { meta, _assembly, _gff, faa, _gbk -> [meta, faa] }
         .mix( ext_gc_branches.direct.map { meta, _assembly, _gff, faa, _gbk -> [meta, faa] } )
@@ -204,7 +204,7 @@ workflow GENE_CALLING {
     annotations_fna = annotations_fna.mix(ext_annotations_fna)
     annotations_gbk = annotations_gbk.mix(GFF_TO_GBK.out.gbk).mix(ext_gbk)
     compliant_gbk   = compliant_gbk.mix(GFF_TO_GBK.out.gbk).mix(ext_gbk)
-    compliant_gff   = compliant_gff.mix(NORMALIZE_ENSEMBL_GFF.out.normalised_gff).mix(ext_direct_compliant_gff)
+    compliant_gff   = compliant_gff.mix(NORMALISE_ENSEMBL_GFF.out.normalised_gff).mix(ext_direct_compliant_gff)
 
     emit:
     annotations_faa  = annotations_faa
