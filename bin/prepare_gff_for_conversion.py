@@ -173,8 +173,8 @@ def collect_go_terms(attributes_dict):
                 attributes_dict[field] = modified_annotations
             else:
                 del attributes_dict[field]
-    # deduplicate
-    go_terms = list(set(go_terms))
+    # deduplicate but keep the order
+    go_terms = list(dict.fromkeys(go_terms))
     if len(go_terms) > 0:
         if "Dbxref" in attributes_dict:
             attributes_dict["Dbxref"] = (
