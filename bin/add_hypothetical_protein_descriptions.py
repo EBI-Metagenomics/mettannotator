@@ -488,7 +488,7 @@ def get_function(
 ):
     """
     Identify function by carrying it over from a db match. The following priority is used:
-    Priority 1: UniFIRE protein recommended full name
+    Priority 1: UniFIRE protein recommended full name (the first one if there are several, they are already sorted so that UniRule is first)
     Priority 2: InterPro Family (NCBIfam)
     Priority 3: InterPro Family (except NCBI fam; Pfam prioritised)
     Priority 4: UniRef90 cluster name (>= 50% identity, >= 80% query and subject coverage)
@@ -519,7 +519,10 @@ def get_function(
     uniref50_info = uniref50_info or dict()
 
     if "uf_prot_rec_fullname" in attributes_dict:
-        return attributes_dict["uf_prot_rec_fullname"], "UniFIRE"
+        # UniFIRE can give several names, separated by unescaped commas and listed with UniRule
+        # first (see process_unifire_output.py); a protein gets one product, so use the first
+        unifire_names = re.split(r"(?<!\\),", attributes_dict["uf_prot_rec_fullname"])
+        return unifire_names[0], "UniFIRE"
     if acc in ipr_info and "Family" in ipr_info[acc]:
         func_description, source = get_description_and_source(ipr_info[acc], "Family")
         if func_description:
