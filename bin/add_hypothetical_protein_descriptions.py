@@ -114,7 +114,7 @@ def main(
     if ipr_file:
         levels = load_hierarchy(hierarchy_file)
         ipr_types = load_ipr_types(ipr_types_file)
-        ipr_info, ipr_memberdb_only, _ = load_ipr(ipr_file, ipr_types)
+        ipr_info, ipr_memberdb_only = load_ipr(ipr_file, ipr_types, levels)
     else:
         ipr_info = dict()
         ipr_memberdb_only = dict()
@@ -610,8 +610,6 @@ def get_best_match(ipr_dict):
     best_level = 0
     highest_match = dict()
     for db in ipr_dict:
-        if ipr_dict[db]["level"] is None:
-            ipr_dict[db]["level"] = 0
         if db.lower() not in ["superfamily", "gene3d"] and (
             ipr_dict[db]["sig_desc"] != "-" or ipr_dict[db]["ipr_desc"] != "-"
         ):
@@ -1055,7 +1053,7 @@ def load_ipr(file, ipr_types, ipr_levels):
                     ipr_description,
                     sig_description,
                     "no_type",
-                    None,
+                    0,  # no InterPro accession, so no level in the hierarchy
                 )
     return ipr_info, ipr_memberdb_only
 
