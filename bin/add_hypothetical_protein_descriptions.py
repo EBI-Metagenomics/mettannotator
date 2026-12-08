@@ -1114,7 +1114,7 @@ def load_ipr(file, ipr_types, ipr_levels):
                 ipr_description = cleanup_duf(ipr_description)
             if sig_description == "-" and ipr_description == "-":
                 continue
-            perc_match = (int(end) - int(start)) / int(seq_len)
+            perc_match = (int(end) - int(start) + 1) / int(seq_len)
             if perc_match < MINIMUM_IPR_MATCH:
                 continue
             if not ipr_acc == "-":
