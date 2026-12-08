@@ -29,6 +29,9 @@ EVALUE_CUTOFF = 1e-10
 EGGNOG_DESCRIPTION_LENGTH_LIMIT = 12
 EGGNOG_NOTE_LENGTH_LIMIT = 70
 MINIMUM_IPR_MATCH = 0.10
+# A family describes the whole protein, so a Family hit must cover most of it: a short match means
+# the family name would be given to a protein it only partly describes.
+MINIMUM_IPR_FAMILY_MATCH = 0.80
 
 # Minimum percent identity for a UniRef cluster name to be transferred (both UniRef90 and UniRef50)
 UNIREF_MIN_IDENTITY = 50.0
@@ -1128,6 +1131,8 @@ def load_ipr(file, ipr_types, ipr_levels):
                 except ValueError:
                     continue  # entry is no longer in InterPro
                 if ipr_type not in ["Domain", "Family", "Homologous_superfamily"]:
+                    continue
+                if ipr_type == "Family" and perc_match < MINIMUM_IPR_FAMILY_MATCH:
                     continue
                 ipr_info = save_to_dict(
                     ipr_info,

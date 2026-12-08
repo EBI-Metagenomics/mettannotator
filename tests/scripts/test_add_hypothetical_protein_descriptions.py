@@ -27,6 +27,7 @@ from bin.add_hypothetical_protein_descriptions import (
     insert_product_source,
     is_informative_uniref_name,
     keep_or_move_to_note,
+    load_ipr,
     load_uniref_hits,
     main,
     move_function_to_note,
@@ -310,6 +311,106 @@ def test_main_note_from_eggnog_keeps_gff_parseable(tmp_path):
 # ---------------------------------------------------------------------------
 # UniRef
 # ---------------------------------------------------------------------------
+
+
+def ips_line(acc, db, signature, start, end, ipr_acc, ipr_desc, length=1000):
+    return "\t".join(
+        [
+            acc,
+            "md5",
+            str(length),
+            db,
+            signature,
+            f"{signature} name",
+            str(start),
+            str(end),
+        ]
+        + ["1e-30", "T", "date", ipr_acc, ipr_desc]
+    )
+
+
+@pytest.mark.parametrize(
+    "end, kept",
+    [(1000, True), (800, True), (799, False), (100, False)],
+)
+def test_load_ipr_family_needs_80_percent_coverage(tmp_path, end, kept):
+    ips = tmp_path / "ips.tsv"
+    ips.write_text(
+        ips_line("P1", "Pfam", "PF03534", 1, end, "IPR000001", "SpvB") + "\n"
+    )
+
+    ipr_info, _ = load_ipr(str(ips), {"IPR000001": "Family"}, {"IPR000001": 0})
+
+    assert ("P1" in ipr_info) == kept
+
+
+def test_load_ipr_family_cutoff_does_not_apply_to_other_types(tmp_path):
+    # 15% coverage: too short for a Family, fine for a Domain, a Homologous superfamily or an
+    # unintegrated signature
+    ips = tmp_path / "ips.tsv"
+    ips.write_text(
+        "\n".join(
+            [
+                ips_line("P1", "Pfam", "PF00001", 1, 150, "IPR000001", "A family"),
+                ips_line("P1", "CDD", "cd00002", 1, 150, "IPR000002", "A domain"),
+                ips_line(
+                    "P1", "Gene3D", "G3DSA:1", 1, 150, "IPR000003", "A superfamily"
+                ),
+                ips_line("P1", "NCBIfam", "NF000004", 1, 150, "-", "-"),
+            ]
+        )
+        + "\n"
+    )
+    ipr_types = {
+        "IPR000001": "Family",
+        "IPR000002": "Domain",
+        "IPR000003": "Homologous_superfamily",
+    }
+    levels = {acc: 0 for acc in ipr_types}
+
+    ipr_info, ipr_memberdb_only = load_ipr(str(ips), ipr_types, levels)
+
+    assert set(ipr_info["P1"]) == {"Domain", "Homologous_superfamily"}
+    assert set(ipr_memberdb_only["P1"]["no_type"]) == {"NCBIfam"}
+
+
+def test_main_short_family_hit_falls_through_to_eggnog(tmp_path):
+    gff = tmp_path / "in.gff"
+    gff.write_text(
+        "##gff-version 3\n"
+        "contig_1\tProdigal:002006\tCDS\t1\t3000\t.\t+\t0\t"
+        "ID=LOC_00001;locus_tag=LOC_00001;product=hypothetical protein\n"
+    )
+    # an SpvB-like region covering 10% of a 1,000-residue protein
+    ips = tmp_path / "ips.tsv"
+    ips.write_text(
+        ips_line(
+            "LOC_00001",
+            "Pfam",
+            "PF03534",
+            1,
+            100,
+            "IPR000001",
+            "Salmonella virulence plasmid 65kDa B protein",
+        )
+        + "\n"
+    )
+    entries = tmp_path / "entry.list"
+    entries.write_text("ENTRY_AC\tENTRY_TYPE\tENTRY_NAME\nIPR000001\tFamily\tSpvB\n")
+    hierarchy = tmp_path / "hierarchy.txt"
+    hierarchy.write_text("IPR000001::SpvB::\n")
+    eggnog = tmp_path / "eggnog.tsv"
+    eggnog.write_text(
+        "#query\tseed\tevalue\tscore\tog\tmax\tcat\tdesc\n"
+        "LOC_00001\tx\t1e-50\t100\tog\tx\tS\tRHS repeat protein\n"
+    )
+    out = tmp_path / "out.gff"
+
+    main(str(entries), str(ips), str(hierarchy), str(eggnog), str(gff), str(out))
+
+    attributes = parse_attributes(out.read_text().splitlines()[-1].split("\t")[8])
+    assert attributes["product_source"] == "eggNOG"
+    assert attributes["product"] == "RHS repeat protein"
 
 
 def test_parse_uniref_title():
