@@ -34,10 +34,28 @@ MINIMUM_IPR_MATCH = 0.10
 UNIREF_MIN_IDENTITY = 50.0
 UNIREF90_SOURCE = "UniRef90"
 UNIREF50_SOURCE = "UniRef50"
+# Weak names (see WEAK_UNIREF_NAMES) are only used as a last resort. These labels are internal: they
+# tell weak hits apart from informative ones, but the GFF reports both as UniRef90 or UniRef50.
+UNIREF90_WEAK_SOURCE = "UniRef90(weak)"
+UNIREF50_WEAK_SOURCE = "UniRef50(weak)"
+REPORTED_SOURCE = {
+    UNIREF90_WEAK_SOURCE: UNIREF90_SOURCE,
+    UNIREF50_WEAK_SOURCE: UNIREF50_SOURCE,
+}
 
 # UniRef FASTA title: "UniRef90_A0A803U0R6 Ig-like domain-containing protein n=2 Tax=Anolis TaxID=28376 RepID=..."
 UNIREF_TITLE_PATTERN = re.compile(
     r"^(?P<cluster>UniRef\d+_\S+)\s+(?P<name>.+?)\s+n=\d+\s+Tax="
+)
+# Building blocks for the weak, localisation-only names below
+_QUALIFIER = (
+    r"(?:(?:putative|probable|predicted|possible|conserved|uncharacteri[sz]ed) )?"
+)
+_LOCATION = (
+    r"(?:exported|secreted|extracellular|membrane|integral membrane|inner membrane|"
+    r"outer membrane|transmembrane|membrane-associated|membrane-anchored|cell surface|"
+    r"surface|surface-anchored|cell wall|cell wall-anchored|cell envelope|periplasmic|"
+    r"cytoplasmic|cytosolic)"
 )
 # Cluster names that carry no functional information and are never transferred.
 # Matched against the whole name (case-insensitive).
@@ -51,6 +69,25 @@ UNINFORMATIVE_UNIREF_NAMES = [
         r"(?:putative )?(?:predicted|unknown|unnamed) protein(?: product)?",
         # DUF names come from Pfam via InterPro; leave them to the InterPro priority levels
         r"(?:putative )?DUF\d+ (?:domain-containing |family )?protein(?: \S+)?",
+        r"(?:putative |probable |predicted )?conserved protein",
+        # E. coli / B. subtilis y-gene names, which by convention mark genes of unknown function
+        r"(?:putative )?protein y[a-z]{2}[a-z0-9]*",
+        # open reading frame and phage gene-product numbers, e.g. "ORF123", "Orf12 protein", "Gp45"
+        r"(?:putative )?(?:orf|gp)[ -]?\d+[a-z]?(?: protein)?",
+    ]
+]
+# Cluster names that only say where the protein is, e.g. "Exported protein", "Putative secreted protein",
+# "Integral membrane protein", "Lipoprotein". UniRef is checked early in the priority order, so these
+# names are kept out of the UniRef90/UniRef50 levels, where they would block a more specific InterPro
+# or eggNOG product. They are used only if no other source gives a product, and are then reported
+# as UniRef90 or UniRef50 like any other UniRef name. Names with anything else in them, such as
+# "SusC/RagA family TonB-linked outer membrane protein", are transferred as normal.
+# Matched against the whole name (case-insensitive).
+WEAK_UNIREF_NAMES = [
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in [
+        rf"{_QUALIFIER}(?:{_LOCATION}[ -])?{_LOCATION} protein",
+        rf"{_QUALIFIER}(?:{_LOCATION}[ -])?lipoprotein",
     ]
 ]
 
@@ -107,11 +144,13 @@ def main(
     uniref50_file=None,
 ):
     eggnog_info = load_eggnog(eggnog_file)
-    uniref90_info = load_uniref(uniref90_file)
-    uniref50_info = load_uniref(uniref50_file)
+    uniref90_info, uniref90_weak_info = load_uniref_hits(uniref90_file)
+    uniref50_info, uniref50_weak_info = load_uniref_hits(uniref50_file)
     uniref_info_by_source = {
         UNIREF90_SOURCE: uniref90_info,
         UNIREF50_SOURCE: uniref50_info,
+        UNIREF90_WEAK_SOURCE: uniref90_weak_info,
+        UNIREF50_WEAK_SOURCE: uniref50_weak_info,
     }
     if ipr_file:
         levels = load_hierarchy(hierarchy_file)
@@ -153,6 +192,8 @@ def main(
                                 gene_caller,
                                 uniref90_info,
                                 uniref50_info,
+                                uniref90_weak_info,
+                                uniref50_weak_info,
                             )
 
                             # UniFIRE names are already encoded by process_unifire_output.py;
@@ -170,15 +211,33 @@ def main(
                                         attributes_dict,
                                         gene_caller,
                                     )
+                                    # the eggNOG text went to Note, so fall back to a weak UniRef name
+                                    if function_source == gene_caller.value:
+                                        weak_function = get_weak_uniref_function(
+                                            attributes_dict["ID"],
+                                            uniref90_weak_info,
+                                            uniref50_weak_info,
+                                        )
+                                        if weak_function:
+                                            found_function, function_source = (
+                                                weak_function
+                                            )
+                                            found_function = clean_up_function(
+                                                found_function
+                                            )
                                 found_function = encode_value(found_function)
                             attributes_dict["product"] = found_function
+                            # Bakta uses product name in two places - product and Name; update Name to match Bakta's
+                            # format
                             if (
                                 gene_caller == GeneCaller.BAKTA
                                 and attributes_dict["Name"] == "hypothetical protein"
                             ):
                                 attributes_dict["Name"] = found_function
+                            # weak UniRef sources are internal labels; report them as plain UniRef
                             attributes_dict = insert_product_source(
-                                attributes_dict, function_source
+                                attributes_dict,
+                                REPORTED_SOURCE.get(function_source, function_source),
                             )
                             if function_source in uniref_info_by_source:
                                 hit = uniref_info_by_source[function_source][
@@ -481,6 +540,8 @@ def get_function(
     gene_caller: GeneCaller,
     uniref90_info=None,
     uniref50_info=None,
+    uniref90_weak_info=None,
+    uniref50_weak_info=None,
 ):
     """
     Identify function by carrying it over from a db match. The following priority is used:
@@ -496,11 +557,17 @@ def get_function(
     Priority 10: InterPro (SUPERFAMILY or Gene3D)
     Priority 11: InterPro member db (SUPERFAMILY and Gene3D)
     Priority 12: eggNOG
+    Priority 13: UniRef90 weak (localisation-only) cluster name, e.g. "Lipoprotein"
+    Priority 14: UniRef50 weak (localisation-only) cluster name
 
     A full-length UniRef90 match describes the whole protein, so it ranks above domain-level
     InterPro matches; curated family assignments (UniFIRE, InterPro Family) still win. UniRef50
     clusters are broader, so the broad function usually transfers but specifics may not; UniRef50
     therefore ranks below the signature-based InterPro matches and above superfamilies and eggNOG.
+    Names that only give a location (WEAK_UNIREF_NAMES) would block more specific products if
+    used at priorities 4 and 9, so they are only used when nothing else is available. Priorities
+    13 and 14 return the internal sources UniRef90(weak) and UniRef50(weak); main() writes them to
+    the GFF as UniRef90 and UniRef50 (see REPORTED_SOURCE).
 
     :param acc: query protein accession
     :param attributes_dict: column 9 from GFF with annotation for query protein
@@ -509,6 +576,8 @@ def get_function(
     :param ipr_memberdb_only: annotations that don't have IPR accessions but are from InterPro member databases
     :param uniref90_info: best informative UniRef90 hit per protein, {acc: UnirefHit}
     :param uniref50_info: best informative UniRef50 hit per protein, {acc: UnirefHit}
+    :param uniref90_weak_info: best weak UniRef90 hit per protein, {acc: UnirefHit}
+    :param uniref50_weak_info: best weak UniRef50 hit per protein, {acc: UnirefHit}
     :return: function, source db
     """
     uniref90_info = uniref90_info or dict()
@@ -562,7 +631,28 @@ def get_function(
     if acc in eggnog_annot:
         return eggnog_annot[acc], "eggNOG"
 
+    weak_function = get_weak_uniref_function(
+        acc, uniref90_weak_info, uniref50_weak_info
+    )
+    if weak_function:
+        return weak_function
+
     return "hypothetical protein", gene_caller.value
+
+
+def get_weak_uniref_function(acc, uniref90_weak_info=None, uniref50_weak_info=None):
+    """
+    Last-resort product from a weak (localisation-only) UniRef cluster name, UniRef90 first.
+
+    :return: (function, source db), or None if neither database has a weak hit for the protein
+    """
+    for weak_info, source in (
+        (uniref90_weak_info, UNIREF90_WEAK_SOURCE),
+        (uniref50_weak_info, UNIREF50_WEAK_SOURCE),
+    ):
+        if weak_info and acc in weak_info:
+            return weak_info[acc].name, source
+    return None
 
 
 def get_description_and_source(my_dict, ipr_type):
@@ -655,51 +745,46 @@ def pull_out_description(my_dict, first_priority, second_priority):
         return my_dict[second_priority], second_priority
 
 
-def load_uniref(file, min_identity=UNIREF_MIN_IDENTITY):
+def load_uniref_hits(file, min_identity=UNIREF_MIN_IDENTITY):
     """
     Load the DIAMOND output of the search against a UniRef database and keep, for each protein,
-    the highest-scoring hit whose cluster name is informative.
+    the highest-scoring hit with an informative cluster name and, separately, the highest-scoring
+    hit with a weak (localisation-only) cluster name. Uninformative names are dropped.
 
-    Expected columns (DIAMOND --outfmt 6, optionally with --header simple):
+    Columns, as written by the DIAMOND_BLASTP module (--outfmt 6 with --header simple):
     qseqid stitle qlen slen length qcovhsp pident evalue bitscore scovhsp
 
     :param file: path to the DIAMOND TSV; None or an empty file give no hits
     :param min_identity: minimum percent identity for a cluster name to be transferred
-    :return: {protein accession: UnirefHit}
+    :return: ({protein accession: UnirefHit} for informative names,
+              {protein accession: UnirefHit} for weak names)
     """
-    best_hits = dict()
+    best_hits = {"informative": dict(), "weak": dict()}
     if not file:
-        return best_hits
+        return best_hits["informative"], best_hits["weak"]
     with open(file) as file_in:
         for line in file_in:
+            if line.startswith("qseqid"):  # header written by --header simple
+                continue
             cols = line.rstrip("\n").split("\t")
-            if len(cols) < 10:
+            acc, stitle, _, _, _, qcov, identity, evalue, bitscore, scov = cols
+            if float(identity) < min_identity or float(evalue) > EVALUE_CUTOFF:
                 continue
-            acc, stitle, qcov, identity, scov = cols[0], cols[1], cols[5], cols[6], cols[9]
-            try:
-                pident, evalue, bitscore = (
-                    float(identity),
-                    float(cols[7]),
-                    float(cols[8]),
-                )
-            except ValueError:  # header line
+            cluster, name = parse_uniref_title(stitle)
+            name_class = classify_uniref_name(name)
+            if name_class == "uninformative":
                 continue
-            if pident < min_identity or evalue > EVALUE_CUTOFF:
-                continue
-            parsed_title = parse_uniref_title(stitle)
-            if not parsed_title:
-                logging.warning(f"Could not parse UniRef title, skipping hit: {stitle}")
-                continue
-            cluster, name = parsed_title
-            if not is_informative_uniref_name(name):
-                continue
+            hits = best_hits[name_class]
             # Ties keep the first hit, which is DIAMOND's own ranking
-            if acc not in best_hits or bitscore > best_hits[acc][0]:
-                best_hits[acc] = (
-                    bitscore,
+            if acc not in hits or float(bitscore) > hits[acc][0]:
+                hits[acc] = (
+                    float(bitscore),
                     UnirefHit(name, cluster, identity, qcov, scov),
                 )
-    return {acc: hit for acc, (_, hit) in best_hits.items()}
+    return tuple(
+        {acc: hit for acc, (_, hit) in best_hits[name_class].items()}
+        for name_class in ("informative", "weak")
+    )
 
 
 def parse_uniref_title(stitle):
@@ -714,10 +799,22 @@ def parse_uniref_title(stitle):
     return match.group("cluster"), name
 
 
-def is_informative_uniref_name(name):
-    return bool(name) and not any(
+def classify_uniref_name(name):
+    """
+    :return: "uninformative" (never transferred), "weak" (localisation only, used as a last
+             resort) or "informative" (transferred at the UniRef90/UniRef50 priority levels)
+    """
+    if not name or any(
         pattern.fullmatch(name) for pattern in UNINFORMATIVE_UNIREF_NAMES
-    )
+    ):
+        return "uninformative"
+    if any(pattern.fullmatch(name) for pattern in WEAK_UNIREF_NAMES):
+        return "weak"
+    return "informative"
+
+
+def is_informative_uniref_name(name):
+    return classify_uniref_name(name) == "informative"
 
 
 def load_eggnog(file):
