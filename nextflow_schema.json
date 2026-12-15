@@ -237,6 +237,22 @@
           "type": "string",
           "default": "2026_04",
           "description": "UniRef50 release. Picks the hosted release to download, or labels --diamond_uniref50_db."
+        },
+        "kofam_hmm_database": {
+          "type": "string",
+          "format": "file-path",
+          "description": "KOfam HMMs for KEGG orthology (KO) assignment.",
+          "help_text": "kofam_modified.hmm: the KOfam HMMs with the ko_list score thresholds as gathering cut-offs, from EBI-Metagenomics/reference-databases-preprocessing-pipeline --generate_kofam_db."
+        },
+        "ko_list_txt": {
+          "type": "string",
+          "format": "file-path",
+          "description": "KOfam ko_list, used for KO descriptions."
+        },
+        "kofam_hmm_database_version": {
+          "type": "string",
+          "default": "2025_11",
+          "description": "KOfam release of --kofam_hmm_database. With --dbs, the release is the download month."
         }
       },
       "fa_icon": "fas fa-database"
