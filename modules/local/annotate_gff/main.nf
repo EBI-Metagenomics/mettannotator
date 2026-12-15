@@ -23,6 +23,7 @@ process ANNOTATE_GFF {
         file(uniref90_tsv),
         file(uniref50_tsv),
         file(pseudofinder_gff),
+        file(kos_per_protein_tsv),
         file(ips_annotations_tsv),     // empty in fast mode
         file(sanntis_annotations_gff), // empty in fast mode
         file(arba),                    // empty in fast mode
@@ -49,6 +50,10 @@ process ANNOTATE_GFF {
     def hypothetical_ips_flags = "";
     def sanntis_flag = "";
     def uniref_flags = "";
+    def kofam_flag = "";
+    if ( kos_per_protein_tsv ) {
+        kofam_flag = "--kofam ${kos_per_protein_tsv}"
+    }
     if ( uniref90_tsv ) {
         uniref_flags += "--uniref90 ${uniref90_tsv} "
     }
@@ -100,7 +105,7 @@ process ANNOTATE_GFF {
     -t ${trna_gff} \
     -o ${meta.prefix}_temp.gff \
     ${crisprcas_flag} ${sanntis_flag} ${amrfinder_flag} ${pseudofinder_flag}\
-    ${antismash_flag} ${gecco_flag} ${dbcan_flag} ${df_flag} ${ips_flag}
+    ${antismash_flag} ${gecco_flag} ${dbcan_flag} ${df_flag} ${ips_flag} ${kofam_flag}
 
     if [ "${params.fast}" == "false" ]; then
         process_unifire_output.py \\
