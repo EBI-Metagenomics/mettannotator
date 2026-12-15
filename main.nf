@@ -99,6 +99,9 @@ workflow EBIMETAGENOMICS_METTANNOTATOR {
            error "'--gene_calls' cannot be used when the samplesheet contains a 'gene_calls_gff' column. Use one mechanism or the other, not both."
         }
     }
+    if (params.dbs == null && params.kofam_hmm_database_version == null) {
+        error "Set '--kofam_hmm_database_version' to the release of the KOfam database given with '--kofam_hmm_database'; if the database was generated earlier by mettannotator, the version is stored in kofam/VERSION.txt inside the database folder"
+    }
 
     WorkflowMain.initialise(workflow, params, log)
     WorkflowMettannotator.initialise(params, log, workflow)
