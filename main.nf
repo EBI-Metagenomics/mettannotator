@@ -54,6 +54,8 @@ workflow EBIMETAGENOMICS_METTANNOTATOR {
         params.interproscan_db == null ||
         params.interpro_entry_list == null ||
         params.eggnog_db == null ||
+        params.kofam_hmm_database == null ||
+        params.ko_list_txt == null ||
         params.rfam_ncrna_models == null
     )) {
         error "If the parameter '--dbs' is null, you must specify individual paths for each database."
