@@ -35,35 +35,38 @@
 
 The workflow uses the following tools and databases:
 
-| Tool/Database                                                                                    | Version          | Purpose                                                                                                                |
-| ------------------------------------------------------------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [Prokka](https://github.com/tseemann/prokka)                                                     | 1.14.6           | CDS calling and functional annotation (default)                                                                        |
-| [Bakta](https://github.com/oschwengers/bakta)                                                    | 1.11.4           | CDS calling and functional annotation (if --bakta flag is used)                                                        |
-| [Bakta db](https://zenodo.org/record/10522951/)                                                  | v6.0             | Bakta DB (when Bakta is used as the gene caller)                                                                       |
-| [Pseudofinder](https://github.com/filip-husnik/pseudofinder)                                     | v1.1.0           | Identification of possible pseudogenes                                                                                 |
-| [Swiss-Prot](https://www.uniprot.org/help/downloads)                                             | 2026_02          | Database for Pseudofinder                                                                                              |
-| [InterProScan](https://www.ebi.ac.uk/interpro/about/interproscan/)                               | 5.76-107.0       | Protein annotation (InterPro, Pfam)                                                                                    |
-| [eggNOG-mapper](https://github.com/eggnogdb/eggnog-mapper)                                       | 2.1.11           | Protein annotation (eggNOG, KEGG, COG, GO-terms)                                                                       |
-| [eggNOG DB](http://eggnog6.embl.de/download/)                                                    | 5.0.2            | Database for eggNOG-mapper                                                                                             |
-| [UniFIRE](https://gitlab.ebi.ac.uk/uniprot-public/unifire)                                       | 2026.2           | Protein annotation                                                                                                     |
-| [DIAMOND](https://github.com/bbuchfink/diamond)                                                  | 2.2.5            | Similarity search of hypothetical proteins against UniRef                                                              |
-| [UniRef90 / UniRef50](https://www.uniprot.org/help/downloads)                                    | 2026_04          | Databases for the DIAMOND search                                                                                       |
-| [AMRFinderPlus](https://github.com/ncbi/amr)                                                     | 4.2.7            | Antimicrobial resistance gene annotation; virulence factors, biocide, heat, acid, and metal resistance gene annotation |
-| [AMRFinderPlus DB](https://ftp.ncbi.nlm.nih.gov/pathogen/Antimicrobial_resistance/)              | 4.2 2026-10-29.1 | Database for AMRFinderPlus                                                                                             |
-| [DefenseFinder](https://github.com/mdmparis/defense-finder)                                      | 3.0.0            | Annotation of anti-phage systems                                                                                       |
-| [DefenseFinder models](https://github.com/mdmparis/defense-finder-models)                        | 3.1.0            | Database for DefenseFinder                                                                                             |
-| [GECCO](https://github.com/zellerlab/GECCO)                                                      | 0.9.8            | Biosynthetic gene cluster annotation                                                                                   |
-| [antiSMASH](https://antismash.secondarymetabolites.org/#!/download)                              | 8.0.1            | Biosynthetic gene cluster annotation                                                                                   |
-| [SanntiS](https://github.com/Finn-Lab/SanntiS)                                                   | 0.9.3.4          | Biosynthetic gene cluster annotation                                                                                   |
-| [run_dbCAN](https://github.com/linnabrown/run_dbcan)                                             | 5.1.2            | PUL prediction                                                                                                         |
-| [dbCAN DB](https://bcb.unl.edu/dbCAN2/download/Databases/)                                       | v5-2_9-13-2025   | Database for run_dbCAN                                                                                                 |
-| [CRISPRCasFinder](https://github.com/dcouvin/CRISPRCasFinder)                                    | 4.3.2            | Annotation of CRISPR arrays                                                                                            |
-| [cmscan](http://eddylab.org/infernal/)                                                           | 1.1.5            | ncRNA predictions                                                                                                      |
-| [Rfam](https://rfam.org/)                                                                        | 15.1             | Identification of SSU/LSU rRNA and other ncRNAs                                                                        |
-| [tRNAscan-SE](https://github.com/UCSC-LoweLab/tRNAscan-SE)                                       | 2.0.9            | tRNA predictions                                                                                                       |
-| [pyCirclize](https://github.com/moshi4/pyCirclize)                                               | 1.4.0            | Visualise the merged GFF file                                                                                          |
-| [VIRify](https://github.com/EBI-Metagenomics/emg-viral-pipeline)                                 | 2.0.0            | Viral sequence annotation (runs separately)                                                                            |
-| [Mobilome annotation pipeline](https://github.com/EBI-Metagenomics/mobilome-annotation-pipeline) | 2.0              | Mobilome annotation (runs separately)                                                                                  |
+| Tool/Database                                                                                     | Version          | Purpose                                                                                                                |
+| ------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [Prokka](https://github.com/tseemann/prokka)                                                      | 1.14.6           | CDS calling and functional annotation (default)                                                                        |
+| [Bakta](https://github.com/oschwengers/bakta)                                                     | 1.11.4           | CDS calling and functional annotation (if --bakta flag is used)                                                        |
+| [Bakta db](https://zenodo.org/record/10522951/)                                                   | v6.0             | Bakta DB (when Bakta is used as the gene caller)                                                                       |
+| [Pseudofinder](https://github.com/filip-husnik/pseudofinder)                                      | v1.1.0           | Identification of possible pseudogenes                                                                                 |
+| [Swiss-Prot](https://www.uniprot.org/help/downloads)                                              | 2026_02          | Database for Pseudofinder                                                                                              |
+| [InterProScan](https://www.ebi.ac.uk/interpro/about/interproscan/)                                | 5.76-107.0       | Protein annotation (InterPro, Pfam)                                                                                    |
+| [eggNOG-mapper](https://github.com/eggnogdb/eggnog-mapper)                                        | 2.1.11           | Protein annotation (eggNOG, COG, GO-terms)                                                                             |
+| [eggNOG DB](http://eggnog6.embl.de/download/)                                                     | 5.0.2            | Database for eggNOG-mapper                                                                                             |
+| [UniFIRE](https://gitlab.ebi.ac.uk/uniprot-public/unifire)                                        | 2026.2           | Protein annotation                                                                                                     |
+| [DIAMOND](https://github.com/bbuchfink/diamond)                                                   | 2.2.5            | Similarity search of hypothetical proteins against UniRef                                                              |
+| [UniRef90 / UniRef50](https://www.uniprot.org/help/downloads)                                     | 2026_04          | Databases for the DIAMOND search                                                                                       |
+| [HMMER](http://hmmer.org/)                                                                        | 3.4              | KEGG orthology (KO) assignment with KOfam                                                                              |
+| [KOfam](https://www.genome.jp/tools/kofamkoala/)                                                  | see pipeline output          | KEGG orthology HMMs, with each KO's score threshold as the gathering cut-off; DB cannot be distributed and must be generated by the user; if generated with mettannotator, the version will be recorded in `kofam/VERSION.txt`                                         |
+| [kegg-pathways-completeness](https://github.com/EBI-Metagenomics/kegg-pathways-completeness-tool) | 1.4.4            | KEGG module completeness                                                                                               |
+| [AMRFinderPlus](https://github.com/ncbi/amr)                                                      | 4.2.7            | Antimicrobial resistance gene annotation; virulence factors, biocide, heat, acid, and metal resistance gene annotation |
+| [AMRFinderPlus DB](https://ftp.ncbi.nlm.nih.gov/pathogen/Antimicrobial_resistance/)               | 4.2 2026-10-29.1 | Database for AMRFinderPlus                                                                                             |
+| [DefenseFinder](https://github.com/mdmparis/defense-finder)                                       | 3.0.0            | Annotation of anti-phage systems                                                                                       |
+| [DefenseFinder models](https://github.com/mdmparis/defense-finder-models)                         | 3.1.0            | Database for DefenseFinder                                                                                             |
+| [GECCO](https://github.com/zellerlab/GECCO)                                                       | 0.9.8            | Biosynthetic gene cluster annotation                                                                                   |
+| [antiSMASH](https://antismash.secondarymetabolites.org/#!/download)                               | 8.0.1            | Biosynthetic gene cluster annotation                                                                                   |
+| [SanntiS](https://github.com/Finn-Lab/SanntiS)                                                    | 0.9.3.4          | Biosynthetic gene cluster annotation                                                                                   |
+| [run_dbCAN](https://github.com/linnabrown/run_dbcan)                                              | 5.1.2            | PUL prediction                                                                                                         |
+| [dbCAN DB](https://bcb.unl.edu/dbCAN2/download/Databases/)                                        | v5-2_9-13-2025   | Database for run_dbCAN                                                                                                 |
+| [CRISPRCasFinder](https://github.com/dcouvin/CRISPRCasFinder)                                     | 4.3.2            | Annotation of CRISPR arrays                                                                                            |
+| [cmscan](http://eddylab.org/infernal/)                                                            | 1.1.5            | ncRNA predictions                                                                                                      |
+| [Rfam](https://rfam.org/)                                                                         | 15.1             | Identification of SSU/LSU rRNA and other ncRNAs                                                                        |
+| [tRNAscan-SE](https://github.com/UCSC-LoweLab/tRNAscan-SE)                                        | 2.0.9            | tRNA predictions                                                                                                       |
+| [pyCirclize](https://github.com/moshi4/pyCirclize)                                                | 1.4.0            | Visualise the merged GFF file                                                                                          |
+| [VIRify](https://github.com/EBI-Metagenomics/emg-viral-pipeline)                                  | 2.0.0            | Viral sequence annotation (runs separately)                                                                            |
+| [Mobilome annotation pipeline](https://github.com/EBI-Metagenomics/mobilome-annotation-pipeline)  | 2.0              | Mobilome annotation (runs separately)                                                                                  |
 
 <a name="install"></a>
 
@@ -81,7 +84,7 @@ Although it's possible to run the pipeline on a personal computer, due to the co
 
 ### Reference databases
 
-The pipeline needs reference databases in order to work, they take roughly 180G.
+The pipeline needs reference databases in order to work, they take roughly 265G.
 
 | Path                | Size |
 | ------------------- | ---- |
@@ -93,11 +96,12 @@ The pipeline needs reference databases in order to work, they take roughly 180G.
 | eggnog              | 48G  |
 | interproscan        | 45G  |
 | interpro_entry_list | 2.6M |
+| kofam               | 6.7G  |
 | rfam_models         | 637M |
 | pseudofinder        | 273M |
 | uniref90            | 58G  |
 | uniref50            | 17G  |
-| total               | 184G |
+| total               | 265G |
 
 `mettannotator` has an automated mechanism to download the databases using the `--dbs <db_path>` flag. When this flag is provided, the pipeline inspects the folder to verify if the required databases are already present. If any of the databases are missing, the pipeline will automatically download them.
 
@@ -262,6 +266,9 @@ Reference databases
   --diamond_uniref90_db_version      [string]  UniRef90 release. Picks the hosted release to download, or labels --diamond_uniref90_db. [default: 2026_04]
   --diamond_uniref50_db              [string]  UniRef50 reference database formatted with DIAMOND.
   --diamond_uniref50_db_version      [string]  UniRef50 release. Picks the hosted release to download, or labels --diamond_uniref50_db. [default: 2026_04]
+  --kofam_hmm_database               [string]  KOfam HMMs for KEGG orthology (KO) assignment.
+  --ko_list_txt                      [string]  KOfam ko_list, used for KO descriptions.
+  --kofam_hmm_database_version       [string]  KOfam release of --kofam_hmm_database. With --dbs, the pipeline will record the release as the download month, e.g. 2025_11.
 
 Generic options
   --multiqc_methods_description      [string]  Custom MultiQC yaml file containing HTML including a methods description.
@@ -452,6 +459,7 @@ The output folder structure will look as follows:
    │  ├─dbcan
    │  ├─eggnog_mapper
    │  ├─interproscan
+   │  ├─kegg
    │  ├─merged_gff
    │  ├─prokka
    │  ├─pseudofinder
@@ -512,13 +520,13 @@ Below is an explanation of how each field in column 3 and 9 of the final GFF fil
 | CDS                   | `ID`, `eC_number`, `Name`, `Dbxref`, `gene`, `inference`, `locus_tag`      | Prokka/Bakta    | Protein annotation                                                                                                                                                                                          |
 | CDS                   | `product`                                                                  | mettannotator   | Product assigned as described in [ Determining the product ](#product)                                                                                                                                      |
 | CDS                   | `product_source`                                                           | mettannotator   | Tool that reported the product chosen by mettannotator                                                                                                                                                      |
-| CDS                   | `Dbxref` (`UniRef:` entry)                                                 | DIAMOND         | UniRef90 or UniRef50 cluster whose name was used as the product, (only when `product_source` is UniRef90 or UniRef50)                                                     |
+| CDS                   | `Dbxref` (`UniRef:` entry)                                                 | DIAMOND         | UniRef90 or UniRef50 cluster whose name was used as the product, (only when `product_source` is UniRef90 or UniRef50)                                                                                       |
 | CDS                   | `uniref_identity`                                                          | DIAMOND         | Percent identity between the protein and the representative of the UniRef cluster in `Dbxref`                                                                                                               |
 | CDS                   | `uniref_qcov`                                                              | DIAMOND         | Percent of the protein (query) covered by the alignment to the representative of the UniRef cluster                                                                                                         |
 | CDS                   | `uniref_scov`                                                              | DIAMOND         | Percent of the representative of the UniRef cluster (subject) covered by the alignment                                                                                                                      |
 | CDS                   | `eggNOG`                                                                   | eggNOG-mapper   | Seed ortholog from eggNOG                                                                                                                                                                                   |
 | CDS                   | `cog`                                                                      | eggNOG-mapper   | COG category                                                                                                                                                                                                |
-| CDS                   | `kegg`                                                                     | eggNOG-mapper   | KEGG orthology term                                                                                                                                                                                         |
+| CDS                   | `kegg`                                                                     | KOfam (HMMER)   | KEGG orthology (KO) terms; see [KEGG orthologs and module completeness](#kegg-orthologs-and-module-completeness)                                                                                            |
 | CDS                   | `Ontology_term`                                                            | eggNOG-mapper   | GO associations                                                                                                                                                                                             |
 | CDS                   | `pfam`                                                                     | InterProScan    | Pfam accessions                                                                                                                                                                                             |
 | CDS                   | `interpro`                                                                 | InterProScan    | InterPro accessions. In `<PREFIX>_annotations_with_descriptions.gff` each accession is followed by its description and entry type: Domain [D], Family [F], Homologous Superfamily [H], Repeat [R], Site [S] |
@@ -588,6 +596,22 @@ If the pipeline is executed with the `--fast` flag, InterProScan and UniFIRE are
 `mettannotator` uses the user-provided TaxId to look up the species name in ENA and compares it against the [list of organisms](https://github.com/evolarjun/amr/wiki/Curated-organisms) available in AMRFinderPlus. If the taxon is present in the curated set within AMRFinderPlus, the tool will be executed using the `--organism` [option](https://github.com/evolarjun/amr/wiki/Running-AMRFinderPlus#--organism-option).
 
 The AMRFinderPlus output folder generated by `mettannotator` includes an `organism.txt` file, which contains the name of the organism used when running AMRFinderPlus.
+
+#### KEGG orthologs and module completeness
+
+KEGG orthologs (KOs) are assigned with [KOfam](https://www.genome.jp/tools/kofamkoala/). All proteins are searched with `hmmsearch --cut_ga` against KOfam HMMs in which each KO's score threshold from KOfam's `ko_list` is written in as the gathering cut-off, so every reported hit passes the KO's own threshold. A protein can have several KOs. These KOs are added to the merged GFF as the `kegg` attribute.
+
+All the KOs of a genome are then pooled to calculate the completeness of each KEGG module with [kegg-pathways-completeness](https://github.com/EBI-Metagenomics/kegg-pathways-completeness-tool).
+
+KEGG data cannot be redistributed, so KOfam isn't hosted with the other reference databases. With `--dbs`, `mettannotator` downloads the current KOfam release (`profiles.tar.gz` and `ko_list.gz`) from [GenomeNet](https://www.genome.jp/ftp/db/kofam/) and builds `kofam_modified.hmm` the same way as the [MGnify reference database pipeline](https://github.com/EBI-Metagenomics/reference-databases-preprocessing-pipeline), labeling the release with the download month. Otherwise, provide `--kofam_hmm_database` and `--ko_list_txt`. KEGG is free for academic use; non-academic use requires a [KEGG licence](https://www.kegg.jp/kegg/legal.html).
+
+`<OUTDIR>/<PREFIX>/functional_annotation/kegg/` contains:
+
+- `<PREFIX>_kofam.domtblout`: the `hmmsearch` domain table
+- `<PREFIX>_kos_per_protein.tsv`: the KOs of each protein
+- `<PREFIX>_ko_summary.tsv`: each KO found in the genome, with its description and the number of proteins assigned to it
+- `<PREFIX>_kos.txt`: all the KOs of the genome, comma-separated
+- `<PREFIX>_kegg_modules_completeness.tsv`: the completeness of each KEGG module with at least one KO in the genome, with the matching and missing KOs. A genome without KOs gets the header only.
 
 ### Contents of the tool output folders
 
