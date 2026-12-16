@@ -251,7 +251,6 @@
         },
         "kofam_hmm_database_version": {
           "type": "string",
-          "default": "2025_11",
           "description": "KOfam release of --kofam_hmm_database. With --dbs, the release is the download month."
         }
       },
