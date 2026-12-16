@@ -607,10 +607,8 @@ KEGG data cannot be redistributed, so KOfam isn't hosted with the other referenc
 
 `<OUTDIR>/<PREFIX>/functional_annotation/kegg/` contains:
 
-- `<PREFIX>_kofam.domtblout`: the `hmmsearch` domain table
 - `<PREFIX>_kos_per_protein.tsv`: the KOs of each protein
 - `<PREFIX>_ko_summary.tsv`: each KO found in the genome, with its description and the number of proteins assigned to it
-- `<PREFIX>_kos.txt`: all the KOs of the genome, comma-separated
 - `<PREFIX>_kegg_modules_completeness.tsv`: the completeness of each KEGG module with at least one KO in the genome, with the matching and missing KOs. A genome without KOs gets the header only.
 
 ### Contents of the tool output folders
