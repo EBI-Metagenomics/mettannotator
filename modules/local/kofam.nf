@@ -127,7 +127,7 @@ process KEGG_MODULES_COMPLETENESS {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        kegg-pathways-completeness: \$(give_completeness --version | cut -d' ' -f2)
+        kegg-pathways-completeness: \$(give_completeness --version | cut -d' ' -f3)
     END_VERSIONS
     """
 
