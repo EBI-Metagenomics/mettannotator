@@ -3,18 +3,19 @@
     DOWNLOAD DATABASES AUX WORKFLOW
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-include { AMRFINDER_PLUS_GETDB     } from '../modules/local/amrfinder_plus_getdb'
-include { ANTISMASH_GETDB          } from '../modules/local/antismash_getdb'
-include { DBCAN_GETDB              } from '../modules/local/dbcan_getdb'
-include { DEFENSE_FINDER_GETDB     } from '../modules/local/defense_finder_getdb'
-include { EGGNOG_MAPPER_GETDB      } from '../modules/local/eggnog_getdb'
-include { INTERPROSCAN_GETDB        } from '../modules/local/interproscan_getdb'
-include { INTERPRO_ENTRY_LIST_GETDB } from '../modules/local/interpro_list_getdb'
-include { RFAM_GETMODELS           } from '../modules/local/rfam_getmodels'
-include { BAKTA_GETDB              } from '../modules/local/bakta_getdb'
-include { PSEUDOFINDER_GETDB       } from '../modules/local/pseudofinder_getdb'
-include { DIAMOND_GETDB as DIAMOND_GETDB_UNIREF90 } from '../modules/local/diamond_getdb'
-include { DIAMOND_GETDB as DIAMOND_GETDB_UNIREF50 } from '../modules/local/diamond_getdb'
+include { AMRFINDER_PLUS_GETDB                      } from '../modules/local/amrfinder_plus_getdb'
+include { ANTISMASH_GETDB                           } from '../modules/local/antismash_getdb'
+include { DBCAN_GETDB                               } from '../modules/local/dbcan_getdb'
+include { DEFENSE_FINDER_GETDB                      } from '../modules/local/defense_finder_getdb'
+include { EGGNOG_MAPPER_GETDB                       } from '../modules/local/eggnog_getdb'
+include { INTERPROSCAN_GETDB                        } from '../modules/local/interproscan_getdb'
+include { INTERPRO_ENTRY_LIST_GETDB                 } from '../modules/local/interpro_list_getdb'
+include { RFAM_GETMODELS                            } from '../modules/local/rfam_getmodels'
+include { BAKTA_GETDB                               } from '../modules/local/bakta_getdb'
+include { PSEUDOFINDER_GETDB                        } from '../modules/local/pseudofinder_getdb'
+include { DIAMOND_GETDB as DIAMOND_GETDB_UNIREF90   } from '../modules/local/diamond_getdb'
+include { DIAMOND_GETDB as DIAMOND_GETDB_UNIREF50   } from '../modules/local/diamond_getdb'
+include { KOFAM_GETDB                               } from '../modules/local/kofam_getdb'
 
 // Folders from older dev runs only have the unfiltered db.dmnd
 def existing_diamond_db(dir) {
@@ -41,6 +42,7 @@ workflow DOWNLOAD_DATABASES {
         pseudofinder_db = channel.empty()
         diamond_uniref90_db = channel.empty()
         diamond_uniref50_db = channel.empty()
+        kofam_db = channel.empty()
         amrfinder_plus_dir = file("$params.dbs/amrfinder/")
         antismash_dir = file("$params.dbs/antismash")
         defense_finder_dir = file("$params.dbs/defense_finder/")
@@ -53,6 +55,7 @@ workflow DOWNLOAD_DATABASES {
         pseudofinder_dir = file("$params.dbs/uniprot_sprot")
         diamond_uniref90_dir = file("$params.dbs/uniref90")
         diamond_uniref50_dir = file("$params.dbs/uniref50")
+        kofam_dir = file("$params.dbs/kofam")
 
         if (amrfinder_plus_dir.exists()) {
             amrfinder_plus_db = tuple(
@@ -170,6 +173,27 @@ workflow DOWNLOAD_DATABASES {
             diamond_uniref50_db = DIAMOND_GETDB_UNIREF50.out.diamond_uniref_db.first()
         }
 
+        if (kofam_dir.exists()) {
+            log.info("KOfam database exists, or at least the expected folder.")
+            def kofam_version = file("${kofam_dir}/VERSION.txt", checkIfExists: true).text.trim()
+            if (kofam_version != params.kofam_hmm_database_version) {
+                log.warn("${kofam_dir} holds KOfam ${kofam_version}, not the requested ${params.kofam_hmm_database_version}. Using ${kofam_version}; delete the folder to download ${params.kofam_hmm_database_version}.")
+            }
+            kofam_db = tuple(
+                file("${kofam_dir}/kofam_modified.hmm", checkIfExists: true),
+                file("${kofam_dir}/ko_list", checkIfExists: true),
+                kofam_version
+            )
+        } else {
+            def kofam_archive = "https://www.genome.jp/ftp/db/kofam/archives/${params.kofam_hmm_database_version}"
+            KOFAM_GETDB(
+                file("${kofam_archive}/profiles.tar.gz"),
+                file("${kofam_archive}/ko_list.gz"),
+                params.kofam_hmm_database_version
+            )
+            kofam_db = KOFAM_GETDB.out.kofam_db.first()
+        }
+
         if (params.bakta) {
             if (bakta_dir.exists()) {
                 log.info("Bakta database exists, or at least the expected folders.")
@@ -195,4 +219,5 @@ workflow DOWNLOAD_DATABASES {
         pseudofinder_db = pseudofinder_db
         diamond_uniref90_db = diamond_uniref90_db
         diamond_uniref50_db = diamond_uniref50_db
+        kofam_db = kofam_db
 }

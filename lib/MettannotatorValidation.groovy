@@ -36,6 +36,7 @@ class MettannotatorValidation {
         "dbCAN GFF"                    : "functional_annotation/dbcan/*_dbcan.gff",
         "DefenseFinder GFF"            : "antiphage_defense/defense_finder/*_defense_finder.gff",
         "Pseudofinder processed GFF"   : "functional_annotation/pseudofinder/*_processed_pseudogenes.gff",
+        "KOfam KOs per protein TSV"    : "functional_annotation/kegg/*_kos_per_protein.tsv",
     ].asImmutable()
 
     public static void validateSamplesheetPrefixes(params, log) {

@@ -37,6 +37,7 @@ def main(
     trnascan_file,
     outfile,
     pseudogene_report_file,
+    kofam_file,
 ):
     # load annotations and add them to existing CDS
     # here header contains leading GFF lines starting with "#",
@@ -53,6 +54,7 @@ def main(
         dbcan_file,
         defense_finder_file,
         pseudofinder_file,
+        kofam_file,
     )
 
     ncrnas = get_ncrnas(rfam_file)
@@ -185,11 +187,23 @@ def get_eggnog(eggnog_annot):
                 if len(cog) > 1:
                     cog = ["R"]
 
-                kegg = cols[eggnog_fields["KEGG_ko"]].split(",")
-                # Todo: I added splitting to GO, check that I don't break anything later on
                 go = cols[eggnog_fields["GOs"]].split(",")
-                eggnogs[protein] = [eggnog, cog, kegg, go]
+                eggnogs[protein] = [eggnog, cog, go]
     return eggnogs
+
+
+def get_kofam(kofam_file):
+    """
+    Read the KOs per protein TSV written by kofam_to_kos.py (protein_id, kos).
+    Returns {protein: ["ko:K00001", ...]}
+    """
+    kofam_kos = dict()
+    if not kofam_file:
+        return kofam_kos
+    with open(kofam_file) as file_in:
+        for row in csv.DictReader(file_in, delimiter="\t"):
+            kofam_kos[row["protein_id"]] = [f"ko:{ko}" for ko in row["kos"].split(",")]
+    return kofam_kos
 
 
 def get_eggnog_fields(line):
@@ -553,8 +567,10 @@ def load_annotations(
     dbcan_file,
     defense_finder_file,
     pseudofinder_file,
+    kofam_file,
 ):
     eggnogs = get_eggnog(eggnog_file)
+    kofam_kos = get_kofam(kofam_file)
     iprs, antifams = get_iprs(ipr_file)
     sanntis_bgcs = get_bgcs(sanntis_file, in_gff, tool="sanntis")
     gecco_bgcs = get_bgcs(gecco_file, in_gff, tool="gecco")
@@ -624,22 +640,21 @@ def load_annotations(
                     if protein in antifams:
                         pseudogene_report_dict.setdefault(protein, dict())
                         pseudogene_report_dict[protein]["antifams"] = True
-                    try:
-                        eggnogs[protein]
-                        pos = 0
-                        for a in eggnogs[protein]:
-                            pos += 1
-                            if a != [""] and a != ["NA"]:
-                                if pos == 1:
-                                    added_annot[protein]["eggNOG"] = a
-                                elif pos == 2:
-                                    added_annot[protein]["cog"] = a
-                                elif pos == 3:
-                                    added_annot[protein]["kegg"] = a
-                                elif pos == 4:
-                                    added_annot[protein]["Ontology_term"] = a
-                    except KeyError:
-                        pass
+                    # eggNOG gives the orthologous group, COG category and GO terms; the KEGG
+                    # orthologs come from KOfam and keep their place between COG and GO
+                    eggnog_annotation = dict(
+                        zip(
+                            ["eggNOG", "cog", "Ontology_term"], eggnogs.get(protein, [])
+                        )
+                    )
+                    for key, value in (
+                        ("eggNOG", eggnog_annotation.get("eggNOG")),
+                        ("cog", eggnog_annotation.get("cog")),
+                        ("kegg", kofam_kos.get(protein)),
+                        ("Ontology_term", eggnog_annotation.get("Ontology_term")),
+                    ):
+                        if value and value != [""] and value != ["NA"]:
+                            added_annot[protein][key] = value
                     try:
                         iprs[protein]
                         pos = 0
@@ -1072,6 +1087,11 @@ def parse_args():
     parser.add_argument(
         "--pseudogene-report", help="Pseudogene report filename", required=False
     )
+    parser.add_argument(
+        "--kofam",
+        help="KEGG orthologs per protein from KOfam (kofam_to_kos.py output)",
+        required=False,
+    )
 
     return parser.parse_args()
 
@@ -1094,4 +1114,5 @@ if __name__ == "__main__":
         args.trnascan,
         args.outfile,
         args.pseudogene_report,
+        args.kofam,
     )

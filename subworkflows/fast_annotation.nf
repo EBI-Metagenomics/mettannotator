@@ -16,6 +16,9 @@ include { PSEUDOFINDER_POSTPROCESSING                } from '../modules/local/ps
 include { SELECT_HYPOTHETICAL_PROTEINS               } from '../modules/local/select_hypothetical_proteins'
 include { DIAMOND_BLASTP as DIAMOND_UNIREF90         } from '../modules/local/diamond_blastp'
 include { DIAMOND_BLASTP as DIAMOND_UNIREF50         } from '../modules/local/diamond_blastp'
+include { KOFAM_HMMSEARCH                             } from '../modules/local/kofam'
+include { KOFAM_TO_KOS                               } from '../modules/local/kofam'
+include { KEGG_MODULES_COMPLETENESS                  } from '../modules/local/kofam'
 include { GECCO_RUN                                  } from '../modules/nf-core/gecco/run/main'
 include { QUAST                                      } from '../modules/nf-core/quast/main'
 
@@ -39,6 +42,7 @@ workflow FAST_ANNOTATION {
     pseudofinder_db
     uniref90_db      // channel: [path, version]
     uniref50_db      // channel: [path, version]
+    kofam_db         // channel: [hmm, ko_list, version]
 
     main:
     ch_versions = Channel.empty()
@@ -117,6 +121,15 @@ workflow FAST_ANNOTATION {
     DIAMOND_UNIREF50(SELECT_HYPOTHETICAL_PROTEINS.out.hypothetical_faa, uniref50_db, "uniref50")
     ch_versions = ch_versions.mix(DIAMOND_UNIREF50.out.versions.first())
 
+    KOFAM_HMMSEARCH(faa, kofam_db)
+    ch_versions = ch_versions.mix(KOFAM_HMMSEARCH.out.versions.first())
+
+    KOFAM_TO_KOS(KOFAM_HMMSEARCH.out.domtblout, kofam_db)
+    ch_versions = ch_versions.mix(KOFAM_TO_KOS.out.versions.first())
+
+    KEGG_MODULES_COMPLETENESS(KOFAM_TO_KOS.out.kos)
+    ch_versions = ch_versions.mix(KEGG_MODULES_COMPLETENESS.out.versions.first())
+
     emit:
     eggnog_annotations = EGGNOG_MAPPER_ANNOTATIONS.out.annotations
     ncrna_tblout       = DETECT_NCRNA.out.ncrna_tblout
@@ -131,5 +144,6 @@ workflow FAST_ANNOTATION {
     quast_results      = QUAST.out.results
     uniref90_tsv       = DIAMOND_UNIREF90.out.hits_tsv
     uniref50_tsv       = DIAMOND_UNIREF50.out.hits_tsv
+    kos_per_protein    = KOFAM_TO_KOS.out.kos_per_protein
     versions           = ch_versions
 }

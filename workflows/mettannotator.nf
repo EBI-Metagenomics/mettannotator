@@ -109,6 +109,8 @@ workflow METTANNOTATOR {
 
         diamond_uniref50_db = DOWNLOAD_DATABASES.out.diamond_uniref50_db
 
+        kofam_db = DOWNLOAD_DATABASES.out.kofam_db
+
         if (params.bakta) {
             bakta_db = DOWNLOAD_DATABASES.out.bakta_db
         }
@@ -169,6 +171,12 @@ workflow METTANNOTATOR {
             params.diamond_uniref50_db_version
         )
 
+        kofam_db = tuple(
+            file(params.kofam_hmm_database, checkIfExists: true),
+            file(params.ko_list_txt, checkIfExists: true),
+            params.kofam_hmm_database_version
+        )
+
         if (params.bakta) {
             bakta_db = tuple(
                 file(params.bakta_db, checkIfExists: true),
@@ -225,6 +233,7 @@ workflow METTANNOTATOR {
         pseudo_files     = load_files("${results_dir}/**/functional_annotation/pseudofinder/*_processed_pseudogenes.gff",'_processed_pseudogenes\\.gff')
         uniref90_files   = load_files("${results_dir}/**/functional_annotation/uniref/*_uniref90.tsv",'_uniref90\\.tsv')
         uniref50_files   = load_files("${results_dir}/**/functional_annotation/uniref/*_uniref50.tsv",'_uniref50\\.tsv')
+        kofam_files      = load_files("${results_dir}/**/functional_annotation/kegg/*_kos_per_protein.tsv",'_kos_per_protein\\.tsv')
 
         // Stage fast-run outputs into --outdir so the final directory
         // contains both fast and additional results in the expected layout.
@@ -280,6 +289,7 @@ workflow METTANNOTATOR {
             .join(uniref90_files,  remainder: true)
             .join(uniref50_files,  remainder: true)
             .join(pseudo_files,    remainder: true)
+            .join(kofam_files,     remainder: true)
 
         // Merge fast + extended, then build final meta tuple
         annotate_gff_input = fast_results
@@ -290,12 +300,12 @@ workflow METTANNOTATOR {
             .join(pirsr_by_prefix,   remainder: true)
             .map { prefix, taxid,
                 gff, eggnog, ncrna, trna, crisprcas, amr,
-                antismash, gecco, dbcan, df, uniref90, uniref50, pseudo,
+                antismash, gecco, dbcan, df, uniref90, uniref50, pseudo, kofam,
                 ips, sanntis, arba, unirule, pirsr ->
                 tuple(
                     [prefix: prefix, taxid: taxid],
                     gff, eggnog, ncrna, trna, crisprcas, amr,
-                    antismash, gecco, dbcan, df, uniref90, uniref50, pseudo,
+                    antismash, gecco, dbcan, df, uniref90, uniref50, pseudo, kofam,
                     ips, sanntis, arba, unirule, pirsr
                 )
             }
@@ -353,7 +363,8 @@ workflow METTANNOTATOR {
                 rfam_ncrna_models,
                 pseudofinder_db,
                 diamond_uniref90_db,
-                diamond_uniref50_db
+                diamond_uniref50_db,
+                kofam_db
             )
             ch_versions = ch_versions.mix(FAST_ANNOTATION.out.versions)
 
@@ -389,6 +400,8 @@ workflow METTANNOTATOR {
                 FAST_ANNOTATION.out.uniref50_tsv
             ).join(
                 FAST_ANNOTATION.out.pseudofinder_gff, remainder: true
+            ).join(
+                FAST_ANNOTATION.out.kos_per_protein
             )
 
             if ( !params.fast ) {
