@@ -251,7 +251,10 @@
         },
         "kofam_hmm_database_version": {
           "type": "string",
-          "description": "KOfam release of --kofam_hmm_database. With --dbs, the release is the download month."
+          "default": "2026-10-01",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "KOfam release (archive date, YYYY-MM-DD). Picks the GenomeNet archive to download, or labels --kofam_hmm_database.",
+          "help_text": "Releases are listed at https://www.genome.jp/ftp/db/kofam/archives/."
         }
       },
       "fa_icon": "fas fa-database"

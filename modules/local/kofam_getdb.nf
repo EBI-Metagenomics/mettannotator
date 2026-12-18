@@ -11,21 +11,22 @@ process KOFAM_GETDB {
     publishDir "${params.dbs}", mode: "copy"
 
     input:
-    path profiles   // profiles.tar.gz from GenomeNet
-    path ko_list    // ko_list.gz from GenomeNet
+    path profiles   // profiles.tar.gz from a GenomeNet KOfam archive
+    path ko_list    // ko_list.gz from the same archive
+    val version     // the archive's date, e.g. 2026-10-01
 
     output:
     tuple path("kofam/kofam_modified.hmm"), path("kofam/ko_list"), env("VERSION"), emit: kofam_db
     path "kofam/VERSION.txt",                                                      emit: db_version_file
 
     script:
-    // KEGG data can't be redistributed, so KOfam is built from the current GenomeNet release, as
-    // --generate_kofam_db in EBI-Metagenomics/reference-databases-preprocessing-pipeline does.
-    // GenomeNet doesn't version KOfam, so the release is labelled with the download month.
+    // KEGG data can't be redistributed, so KOfam is built from a dated GenomeNet archive
+    // (https://www.genome.jp/ftp/db/kofam/archives/), as --generate_kofam_db in
+    // EBI-Metagenomics/reference-databases-preprocessing-pipeline does. The archive date is the version.
     """
     prepare_kofam.py --profiles ${profiles} --ko-list ${ko_list} --outdir kofam
 
-    VERSION=\$(date +%Y_%m)
+    VERSION="${version}"
     echo "\${VERSION}" > kofam/VERSION.txt
     """
 
@@ -33,7 +34,7 @@ process KOFAM_GETDB {
     """
     mkdir -p kofam
     touch kofam/kofam_modified.hmm kofam/ko_list
-    VERSION=\$(date +%Y_%m)
+    VERSION="${version}"
     echo "\${VERSION}" > kofam/VERSION.txt
     """
 }

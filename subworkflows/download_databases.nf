@@ -175,15 +175,21 @@ workflow DOWNLOAD_DATABASES {
 
         if (kofam_dir.exists()) {
             log.info("KOfam database exists, or at least the expected folder.")
+            def kofam_version = file("${kofam_dir}/VERSION.txt", checkIfExists: true).text.trim()
+            if (kofam_version != params.kofam_hmm_database_version) {
+                log.warn("${kofam_dir} holds KOfam ${kofam_version}, not the requested ${params.kofam_hmm_database_version}. Using ${kofam_version}; delete the folder to download ${params.kofam_hmm_database_version}.")
+            }
             kofam_db = tuple(
                 file("${kofam_dir}/kofam_modified.hmm", checkIfExists: true),
                 file("${kofam_dir}/ko_list", checkIfExists: true),
-                file("${kofam_dir}/VERSION.txt", checkIfExists: true).text.trim()
+                kofam_version
             )
         } else {
+            def kofam_archive = "https://www.genome.jp/ftp/db/kofam/archives/${params.kofam_hmm_database_version}"
             KOFAM_GETDB(
-                file("ftp://ftp.genome.jp/pub/db/kofam/profiles.tar.gz"),
-                file("ftp://ftp.genome.jp/pub/db/kofam/ko_list.gz")
+                file("${kofam_archive}/profiles.tar.gz"),
+                file("${kofam_archive}/ko_list.gz"),
+                params.kofam_hmm_database_version
             )
             kofam_db = KOFAM_GETDB.out.kofam_db.first()
         }
